@@ -3,7 +3,7 @@
 // reporta bajas y descarga la credencial de cada jugador una sola vez.
 import { db, rpc, insertar, actualizar, uuid } from './db.js';
 import { tira, ramaDe } from './credenciales.js';
-import { revisarJugador, fechaDeCurp } from './validar.js';
+import { revisarJugador, fechaDeCurp, erroresCurp, curpCuadraConNombre } from './validar.js';
 
 const D = () => db.data;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,6 +33,8 @@ const api = {
     const l = linkDemo(t); if (!l) throw new Error('El link no es válido o ya está apagado.');
     if (D().jugadores.some(j => j.equipo_id === l.equipo_id && j.activo !== false && j.nombre.toLowerCase() === d.nombre.toLowerCase()))
       throw new Error('Ese jugador ya está registrado en el equipo.');
+    const dup = D().jugadores_privado.find(x => x.curp === d.curp && D().jugadores.some(j => j.id === x.id && j.activo !== false));
+    if (dup) throw new Error('Esa CURP ya está registrada con otro jugador de la liga.');
     const id = uuid();
     await insertar('jugadores', { id, equipo_id: l.equipo_id, nombre: d.nombre, numero: d.numero, activo: true, por_revisar: true, alta_capitan: true, cred_descargas: 0 });
     await insertar('jugadores_privado', { id, curp: d.curp || null, fecha_nac: d.fecha, token: uuid().replace(/-/g, '').slice(0, 12) });
@@ -85,6 +87,7 @@ function htmlRegistro() {
   const { equipo, torneo, jugadores } = rs.info;
   const rama = ramaDe(torneo);
   const cuota = Number(torneo.cuota_registro ?? 50);
+  const f = rs.form || {};
   if (rs.cred) return htmlCredencial();
   const filas = jugadores.map(j => {
     const chips = [
@@ -112,10 +115,11 @@ function htmlRegistro() {
     ${rs.msg ? `<div class="card aviso-ok">${rs.msg}</div>` : ''}
     <div class="card"><h2 style="margin-top:0">Agregar jugador${rama === 'femenil' ? ' o jugadora' : ''}</h2>
       <form data-reg-form="alta"><div class="form-grid">
-        <div class="campo" style="grid-column:1/-1"><label>Nombre completo</label><input name="nombre" required minlength="5" maxlength="80" autocomplete="off"></div>
-        <div class="campo"><label>Número de playera</label><input name="numero" type="number" min="0" max="999" inputmode="numeric"></div>
-        <div class="campo"><label>Fecha de nacimiento</label><input name="fecha" type="date" required></div>
-        <div class="campo" style="grid-column:1/-1"><label>CURP (opcional, ayuda a validar la edad)</label><input name="curp" maxlength="18" style="text-transform:uppercase" autocomplete="off"></div>
+        <div class="campo" style="grid-column:1/-1"><label>Nombre completo</label><input name="nombre" required minlength="5" maxlength="80" autocomplete="off" value="${esc(f.nombre)}"></div>
+        <div class="campo" style="grid-column:1/-1"><label>CURP (obligatoria, 18 caracteres)</label><input name="curp" required minlength="18" maxlength="18" pattern="[A-Za-z]{4}[0-9]{6}[HMXhmx][A-Za-z]{5}[0-9A-Za-z][0-9]" title="CURP de 18 caracteres" style="text-transform:uppercase" autocomplete="off" data-reg-curp value="${esc(f.curp)}">
+          <small class="muted" data-reg-curp-aviso>Al escribirla se llena sola la fecha de nacimiento.</small></div>
+        <div class="campo"><label>Número de playera</label><input name="numero" type="number" min="0" max="999" inputmode="numeric" value="${esc(f.numero)}"></div>
+        <div class="campo"><label>Fecha de nacimiento</label><input name="fecha" type="date" required value="${esc(f.fecha)}"></div>
       </div>
       <p class="muted" style="font-size:13px;margin:4px 0 10px">Entra como <b>"por revisar"</b>. Para poder jugar debe <b>pagar su registro ($${cuota})</b> en mesa y la mesa revisa sus documentos.</p>
       <button class="btn" type="submit" ${rs.enviando ? 'disabled' : ''}>${rs.enviando ? 'Guardando…' : 'Agregar al equipo'}</button></form></div>
@@ -150,6 +154,18 @@ export function enlazarRegistro() {
     else if (reg === 'imprimir') window.print();
     else if (reg === 'cred-cerrar') { rs.cred = null; recargar(); }
   });
+  // Al escribir la CURP: revisa que sea válida y llena la fecha de nacimiento.
+  document.addEventListener('input', ev => {
+    const inp = ev.target.closest('[data-reg-curp]');
+    if (!inp) return;
+    const c = inp.value.trim().toUpperCase();
+    const aviso = inp.parentElement.querySelector('[data-reg-curp-aviso]');
+    if (c.length < 18) { if (aviso) { aviso.textContent = `${c.length}/18 caracteres`; aviso.style.color = ''; } return; }
+    const malos = erroresCurp(c);
+    if (aviso) { aviso.textContent = malos.length ? '✗ ' + malos.join('. ') : '✓ CURP válida'; aviso.style.color = malos.length ? '#ff8a8a' : '#3fe39b'; }
+    const f = fechaDeCurp(c), fecha = inp.form?.querySelector('[name=fecha]');
+    if (!malos.length && f && fecha) fecha.value = f;
+  });
   document.addEventListener('submit', ev => {
     const f = ev.target.closest('form[data-reg-form]');
     if (!f) return;
@@ -166,14 +182,18 @@ async function recargar(msg = '') {
 }
 
 async function alta(d) {
+  rs.form = d;
   const nombre = String(d.nombre || '').trim().replace(/\s+/g, ' ');
   const curp = String(d.curp || '').trim().toUpperCase();
-  const avisos = revisarJugador({ curp, fecha_nac: d.fecha }, rs.info.torneo.categoria).filter(a => !/sin curp/i.test(a));
-  if (curp && fechaDeCurp(curp) && fechaDeCurp(curp) !== d.fecha) { rs.msg = `<b style="color:#ffd166">La fecha de nacimiento no coincide con la CURP.</b> Revísala.`; pintar(); return; }
+  const malos = erroresCurp(curp);
+  if (malos.length) { rs.msg = `<b style="color:#ff8a8a">Revisa la CURP:</b> ${malos.map(esc).join('. ')}.`; pintar(); return; }
+  if (fechaDeCurp(curp) !== d.fecha) { rs.msg = `<b style="color:#ff8a8a">La fecha de nacimiento no coincide con la CURP</b> (la CURP dice ${fechaDeCurp(curp)}).`; pintar(); return; }
+  const avisos = revisarJugador({ curp, fecha_nac: d.fecha }, rs.info.torneo.categoria);
+  if (!curpCuadraConNombre(curp, nombre)) avisos.push('las iniciales de la CURP no coinciden con el nombre; la mesa lo revisará');
   rs.enviando = true; pintar();
   try {
     await api.agregar(rs.token, { nombre, numero: d.numero === '' ? null : Number(d.numero), fecha: d.fecha, curp });
-    rs.enviando = false;
+    rs.enviando = false; rs.form = null;
     await recargar(`✓ <b>${esc(nombre)}</b> quedó registrado como "por revisar". Debe pagar su registro en mesa para poder jugar.${avisos.length ? `<br><span style="color:#ffd166">Aviso: ${avisos.map(esc).join('; ')}</span>` : ''}`);
   } catch (e) { rs.enviando = false; rs.msg = `<b style="color:#ff8a8a">No se pudo registrar:</b> ${esc(e.message)}`; pintar(); }
 }
