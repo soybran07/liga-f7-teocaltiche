@@ -203,14 +203,14 @@ export async function dibujarFlyer(f, { rama, torneo, formato = 'post' }) {
   texto(g, torneo.nombre, M + 190, top + 142, { size: 26, peso: '600', color: 'rgba(255,255,255,.8)', maxW: W - M * 2 - 190 });
 
   // Título grande
-  let y = top + 270;
+  let y = top + 252;
   texto(g, f.titulo, M, y, { size: 84, fuente: FUENTE_T, peso: '400', maxW: W - M * 2, min: 44 });
   g.fillStyle = col.claro; caja(g, M, y + 22, 140, 10, 5); g.fill();
   if (f.sub) texto(g, f.sub, M + 160, y + 34, { size: 28, peso: '600', color: 'rgba(255,255,255,.88)', maxW: W - M * 2 - 160 });
-  y += 80;
+  y += 66;
 
   // Panel principal
-  const pie = formato === 'historia' ? 190 : 110;
+  const pie = formato === 'historia' ? 330 : 260;
   const px = M - 10, pw = W - (M - 10) * 2, ph = H - y - pie;
   vidrio(g, borroso, px, y, pw, ph, 44, col);
   const area = { x: px + 36, y: y + 36, w: pw - 72, h: ph - 72 };
@@ -218,13 +218,29 @@ export async function dibujarFlyer(f, { rama, torneo, formato = 'post' }) {
   if (!lleno) texto(g, f.vacio || 'Sin datos', W / 2, y + ph / 2, { size: 40, alin: 'center', base: 'middle', maxW: area.w });
   else ({ tabla: pTabla, goleo: pGoleo, ofensiva: pEquipoTop, defensa: pEquipoTop, limpio: pEquipoTop, resultados: pPartidos, proxima: pPartidos })[f.tipo](g, f, area, col, borroso);
 
-  // Pie
-  const yp = H - pie + 62;
-  texto(g, 'Dirección de Ligas Juveniles · Teocaltiche, Jal.', M, yp, { size: 26, peso: '600', color: 'rgba(255,255,255,.85)', maxW: W * .6 });
-  texto(g, 'myligateocal.com', W - M, yp, { size: 28, peso: '800', color: col.claro, alin: 'right', maxW: W * .32 });
-  texto(g, `Actualizado: ${hoyTxt()}`, M, yp + 34, { size: 20, peso: '500', color: 'rgba(255,255,255,.6)' });
+  // Pie: página y QR para ver más estadísticas
+  const qrT = 170, yq = H - pie + 30, xq = W - M - qrT;
+  vidrio(g, borroso, M - 10, yq - 6, W - (M - 10) * 2, qrT + 12, 30, col, true);
+  dibujarQR(g, `https://myligateocal.com/#/${rama === 'femenil' ? 'femenil' : 'varonil'}`, xq, yq, qrT);
+  const anchoT = xq - M - 30;
+  texto(g, '¿QUIERES VER MÁS ESTADÍSTICAS?', M + 20, yq + 46, { size: 28, peso: '800', color: col.claro, maxW: anchoT });
+  texto(g, 'MYLIGATEOCAL.COM', M + 20, yq + 106, { size: 54, fuente: FUENTE_T, peso: '400', maxW: anchoT });
+  texto(g, 'Escanea el código QR o entra a la página', M + 20, yq + 146, { size: 24, peso: '600', color: 'rgba(255,255,255,.85)', maxW: anchoT });
+  const yp = yq + qrT + 42;
+  texto(g, `Dirección de Ligas Juveniles · Teocaltiche, Jal. · Actualizado: ${hoyTxt()}`, W / 2, yp, { size: 20, peso: '600', color: 'rgba(255,255,255,.7)', alin: 'center', maxW: W - M * 2 });
 
   return await new Promise(ok => lienzo.toBlob(ok, 'image/png'));
+}
+
+// QR (librería js/vendor/qrcode.js, ya cargada en la página) en un cuadro blanco.
+function dibujarQR(g, url, x, y, tam) {
+  caja(g, x, y, tam, tam, 18); g.fillStyle = '#fff'; g.fill();
+  if (!window.qrcode) return;
+  const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+  const n = q.getModuleCount(), m = 12, k = (tam - m * 2) / n;
+  g.fillStyle = '#0b1410';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+    if (q.isDark(r, c)) g.fillRect(Math.floor(x + m + c * k), Math.floor(y + m + r * k), Math.ceil(k), Math.ceil(k));
 }
 
 function pTabla(g, f, a, col) {
