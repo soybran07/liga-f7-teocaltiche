@@ -7,6 +7,7 @@ import { tablaPosiciones, tablaGoleo, tablaDisciplina } from './stats.js';
 import { NOMBRE_LIGA } from './config.js';
 import { revisarJugador, fechaDeCurp } from './validar.js';
 import { TIPOS_FLYER, armarFlyers, dibujarFlyer } from './flyers.js';
+import { vistaRegistro, enlazarRegistro } from './registro.js';
 
 const $app = document.getElementById('app');
 const PREF = 'f7teo-pref-v1';
@@ -27,6 +28,7 @@ const st = {
   vistaPrevia: null,      // partidos generados sin guardar
   usuarios: null,         // panel de control: { cargando, lista, yo, error }
   passDe: null,           // usuario al que se le cambia la contraseña
+  linkDe: null,           // equipo con el panel del link de capitán abierto
   flyers: null,           // generador de flyers: { sel: [...], formato, creando, res: [{ nombre, url, blob }] }
 };
 const guardarPref = () => { try { localStorage.setItem(PREF, JSON.stringify({ torneoId: st.torneoId })); } catch { } };
@@ -86,6 +88,7 @@ function ruta() {
   if (h.startsWith('#/j/')) return 'perfil';
   if (h.startsWith('#/credenciales/')) return 'credenciales';
   if (h.startsWith('#/cedula/')) return 'cedula';
+  if (h.startsWith('#/registro/')) return 'registro';
   if (h.startsWith('#/varonil')) return 'varonil';
   if (h.startsWith('#/femenil')) return 'femenil';
   return 'inicio';
@@ -97,6 +100,7 @@ function render() {
   const t = torneo();
   if (t) st.torneoId = t.id;
   document.body.dataset.tema = st.rama || (r === 'admin' ? 'admin' : 'inicio');
+  delete document.body.dataset.alerta;
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('activo', a.dataset.nav === r));
   pintarSesion(r);
   const aviso = document.getElementById('aviso');
@@ -104,6 +108,7 @@ function render() {
     aviso.hidden = false;
     aviso.textContent = 'Modo demo: los datos se guardan solo en este navegador. Conecta Supabase (ver LEEME) para guardarlos en la nube y publicarlos.';
   } else aviso.hidden = true;
+  if (r === 'registro') { $app.innerHTML = vistaRegistro(decodeURIComponent(location.hash.slice('#/registro/'.length))); return; }
   if (r === 'perfil') { $app.innerHTML = vistaPerfil(decodeURIComponent(location.hash.slice(4))); return; }
   if (r === 'cedula') { $app.innerHTML = esStaff() ? vistaCedula(location.hash.slice('#/cedula/'.length)) : vistaAdmin(); return; }
   if (r === 'credenciales') {
@@ -369,7 +374,8 @@ function admEquipos(t) {
     const esAdm = db.rol === 'admin';
     const botones = `${db.faltaMigracion ? '' : `<button class="btn sec chico" type="button" data-act="pagos-equipo" data-id="${e.id}">Fianza y pagos del equipo</button>
       <a class="btn sec chico" href="#/credenciales/${e.id}">🪪 Credenciales</a>`}
-      ${esAdm && db.modo === 'supabase' ? `<button class="btn sec chico" type="button" data-act="usuario-capitan" data-id="${e.id}">👤 Usuario del capitán</button>` : ''}`;
+      ${esAdm && db.modo === 'supabase' ? `<button class="btn sec chico" type="button" data-act="usuario-capitan" data-id="${e.id}">👤 Usuario del capitán</button>` : ''}
+      ${esAdm ? `<button class="btn sec chico" type="button" data-act="link-abrir" data-id="${e.id}">🔗 Link para capitán</button>` : ''}`;
     return `<div class="card eq-card${abierto ? ' abierto' : ''}">
       <button type="button" class="eq-cab" data-act="plantilla" data-id="${e.id}" aria-expanded="${abierto}">
         <span class="eq-titulo">${esc(e.nombre)}${e.grupo ? ` <span class="badge">Grupo ${esc(e.grupo)}</span>` : ''}</span>
@@ -377,6 +383,7 @@ function admEquipos(t) {
       ${db.faltaMigracion ? '' : resumenEquipo(e)}
       ${!abierto ? '' : `${esAdm ? '' : `<div class="fila" style="margin-bottom:8px">${botones}</div>`}
       ${st.pagosEquipo === e.id ? panelPagosEquipo(e) : ''}
+      ${st.linkDe === e.id ? panelLink(e) : ''}
       ${!esAdm ? '' : `<form data-form="equipo" data-id="${e.id}"><div class="form-grid">
         <div class="campo"><label>Equipo</label><input name="nombre" required value="${esc(e.nombre)}"></div>
         <div class="campo"><label>Grupo (opcional)</label><input name="grupo" value="${esc(e.grupo || '')}" placeholder="A, B…"></div>
@@ -413,6 +420,7 @@ function admEquipos(t) {
         return `${js.length} jugadores activos · ${sin ? `<b style="color:#ffd166">${sin} sin folio o código QR</b>` : 'todos con folio y código QR'}`; })()}</p></div>
       <div class="fila"><button class="btn sec" data-act="generar-ids">Generar folios y códigos QR de todos</button>
       <a class="btn" href="#/credenciales/todos/${t.id}">🖨️ Imprimir credenciales de todos los equipos</a></div></div></div>`}
+    ${panelPendientesLink(eqs)}
     ${resumenRevision(t, eqs, priv)}
     <p class="muted">${eqs.length} equipos. La CURP y la fecha de nacimiento solo las ve el administrador; nunca aparecen en la página pública.</p>${tarjetas}`;
 }
@@ -429,6 +437,46 @@ async function generarIds(t) {
   let max = Math.max(0, ...D().jugadores.map(j => Number(j.folio) || 0));
   for (const j of js) if (!j.folio) { await actualizar('jugadores', j.id, { folio: ++max }); n++; }
   return n;
+}
+
+// ----- Link de registro para capitanes -----
+const linkDe = eid => (D().equipo_links || []).find(l => l.equipo_id === eid);
+const urlLink = l => `${location.origin}${location.pathname}#/registro/${l.token}`;
+const tokenLink = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16)).replace(/-/g, '').slice(0, 16);
+function panelLink(e) {
+  if (db.falta008) return `<div class="card" style="border-color:#f5c518"><b>Falta un paso en Supabase:</b> corre <code>supabase/migracion-008-links-capitanes.sql</code> para usar los links de capitán.</div>`;
+  const l = linkDe(e.id);
+  const url = l ? urlLink(l) : '';
+  const wa = l ? `https://wa.me/?text=${encodeURIComponent(`Link para registrar jugadores de ${e.nombre} (Liga F7 Teocaltiche): ${url}`)}` : '';
+  return `<div class="card link-cap"><h3 style="margin-top:0">🔗 Link para el capitán de ${esc(e.nombre)}</h3>
+    <p class="muted" style="margin-top:0">Con este link el capitán agrega jugadores (entran "por revisar" y con el registro pendiente), ve sus jugadores activos, reporta bajas y descarga cada credencial una sola vez. No necesita cuenta.</p>
+    ${!l ? `<button class="btn" data-act="link-crear" data-id="${e.id}">Generar link</button>`
+      : `<div class="link-url ${l.activo ? '' : 'apagado'}">${esc(url)}</div>
+        <p style="margin:6px 0">${l.activo ? '<b style="color:var(--verde)">● Encendido</b>' : '<b style="color:var(--rojo)">● Apagado</b>: nadie puede usarlo'}</p>
+        <div class="fila">${l.activo ? `<button class="btn chico" data-act="link-copiar" data-id="${e.id}">Copiar link</button>
+          <a class="btn sec chico" href="${wa}" target="_blank" rel="noopener">Mandar por WhatsApp</a>` : ''}
+          <button class="btn sec chico" data-act="link-encender" data-id="${e.id}" data-on="${l.activo ? '0' : '1'}">${l.activo ? 'Apagar link' : 'Encender link'}</button>
+          <button class="btn sec chico" data-act="link-crear" data-id="${e.id}">Cambiar link</button></div>
+        <p class="muted" style="font-size:12px;margin-bottom:0">"Cambiar link" crea uno nuevo y el anterior deja de servir.</p>`}</div>`;
+}
+function panelPendientesLink(eqs) {
+  if (db.rol !== 'admin' && db.rol !== 'finanzas') return '';
+  const ids = new Set(eqs.map(e => e.id)), eq = mapa(eqs);
+  const nuevos = D().jugadores.filter(j => ids.has(j.equipo_id) && j.por_revisar && j.activo !== false);
+  const bajas = (D().bajas || []).filter(b => ids.has(b.equipo_id) && b.estado === 'pendiente');
+  if (!nuevos.length && !bajas.length) return '';
+  const jug = mapa(D().jugadores);
+  return `<div class="card" style="border-color:#f5c518"><h2 style="margin-top:0">Pendientes de los capitanes</h2>
+    ${nuevos.length ? `<h3>Jugadores nuevos por revisar (${nuevos.length})</h3><div class="tabla-wrap"><table class="pend"><tbody>${nuevos.map(j => `<tr>
+      <td>${j.numero ?? ''}</td><td class="izq"><b>${esc(j.nombre)}</b><div class="muted" style="font-size:12px">${esc(eq.get(j.equipo_id)?.nombre)} · ${estadoPagos(j).registro ? 'registro pagado' : '<span style="color:#ffd166">debe registro</span>'}</div></td>
+      <td class="izq"><button class="btn chico" data-act="jug-aprobar" data-id="${j.id}">Aprobar</button>
+        <button class="btn sec chico" data-act="ir-jugador" data-id="${j.id}" data-equipo="${j.equipo_id}">Revisar datos</button></td></tr>`).join('')}</tbody></table></div>
+      <p class="muted" style="font-size:12px">Revisa su CURP y fecha. Al aprobar deja de estar "por revisar"; para jugar además necesita su registro pagado.</p>` : ''}
+    ${bajas.length ? `<h3>Bajas reportadas (${bajas.length})</h3><div class="tabla-wrap"><table class="pend"><tbody>${bajas.map(b => `<tr>
+      <td class="izq"><b>${esc(jug.get(b.jugador_id)?.nombre || '¿?')}</b><div class="muted" style="font-size:12px">${esc(eq.get(b.equipo_id)?.nombre)}${b.motivo ? ` · “${esc(b.motivo)}”` : ''}</div></td>
+      <td class="izq">${db.rol === 'admin' ? `<button class="btn peligro chico" data-act="baja-aprobar" data-id="${b.id}">Dar de baja</button>
+        <button class="btn sec chico" data-act="baja-rechazar" data-id="${b.id}">Rechazar</button>` : '<span class="muted">Lo resuelve el presidente</span>'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+  </div>`;
 }
 
 function resumenEquipo(e) {
@@ -473,7 +521,10 @@ function filaJugador(j, p, t) {
         <div class="muted" style="white-space:normal;font-size:12px;margin-top:4px">Si dejas la fecha vacía se toma la de la CURP.</div></td></tr>`;
   }
   const avisos = revisarJugador(p, t.categoria);
+  const bajaPend = (D().bajas || []).some(b => b.jugador_id === j.id && b.estado === 'pendiente');
   return `<tr><td>${j.numero ?? ''}</td><td class="izq">${esc(j.nombre)}${es17(j) ? ' <span class="sello17-mini" title="Tiene 17 años: solo puede haber uno en la cancha">17</span>' : ''}
+    ${j.por_revisar ? ` <span class="chip ambar">Por revisar</span>${db.rol === 'admin' || db.rol === 'finanzas' ? ` <button class="btn chico" data-act="jug-aprobar" data-id="${j.id}">Aprobar</button>` : ''}` : ''}
+    ${bajaPend ? ' <span class="chip mal">Baja reportada</span>' : ''}
     ${db.rol === 'admin' ? `<div class="fila" style="gap:4px;margin-top:4px;flex-wrap:nowrap"><button class="btn sec chico" data-act="editar-jugador" data-id="${j.id}">Editar</button>
     <button class="btn peligro chico" data-act="borrar-jugador" data-id="${j.id}">Quitar</button></div>` : ''}</td><td class="izq">${esc(p.curp || '')}</td><td>${esc(p.fecha_nac || '')}</td>
     <td class="izq" style="white-space:normal;font-size:12px;${avisos.length ? 'color:var(--rojo)' : 'color:var(--verde)'}">${avisos.length ? avisos.map(esc).join('<br>') : '✓ OK'}</td>
@@ -491,7 +542,8 @@ function celdaCredencial(j) {
     <span>${pg.adeudo ? `<b style="color:#ffd166">Debe $${pg.adeudo}</b>` : '<span style="color:var(--verde)">Sin adeudo</span>'}${susp ? ` · <b style="color:var(--rojo)">Susp. ${susp.restantes}</b>` : ''} · ${folioTxt(j)}</span>
     <div class="fila" style="gap:4px;flex-wrap:nowrap"><button class="btn sec chico" data-act="pagos" data-id="${j.id}">Pagos</button>
       <button class="btn sec chico" data-act="ver-perfil" data-id="${j.id}">Perfil</button>
-      <a class="btn sec chico" href="#/credenciales/j/${j.id}">Imprimir</a></div></div>`;
+      <a class="btn sec chico" href="#/credenciales/j/${j.id}">Imprimir</a></div>
+    ${j.cred_descargas > 0 && db.rol === 'admin' ? `<span class="muted">El capitán ya descargó su credencial · <button class="btn sec chico" data-act="cred-reponer" data-id="${j.id}">Darle otra descarga</button></span>` : ''}</div>`;
 }
 
 const CONCEPTOS = { registro: 'Registro', inscripcion: 'Inscripción', arbitraje: 'Arbitraje', multa: 'Multa', fianza: 'Fianza', otro: 'Otro' };
@@ -1014,6 +1066,27 @@ $app.addEventListener('click', ev => {
       document.getElementById('ej-' + id)?.closest('tr')?.scrollIntoView({ block: 'center' }); },
     'borrar-jugador': () => confirm('¿Quitar a este jugador? También se borran sus goles y tarjetas.') && seguro(() => borrar('jugadores', id)),
     'activo-jugador': () => seguro(() => actualizar('jugadores', id, { activo: b.checked })),
+    'link-abrir': () => { st.linkDe = st.linkDe === id ? null : id; render(); },
+    'link-crear': () => seguro(async () => {
+      const l = linkDe(id);
+      if (l) await actualizar('equipo_links', l.id, { token: tokenLink(), activo: true });
+      else await insertar('equipo_links', { equipo_id: id, token: tokenLink(), activo: true });
+      toast(l ? 'Link nuevo listo; el anterior ya no sirve' : 'Link listo');
+    }),
+    'link-encender': () => seguro(async () => { const l = linkDe(id); if (l) await actualizar('equipo_links', l.id, { activo: b.dataset.on === '1' }); }),
+    'link-copiar': async () => {
+      const l = linkDe(id); if (!l) return;
+      try { await navigator.clipboard.writeText(urlLink(l)); toast('Link copiado'); } catch { toast('No se pudo copiar; mantén presionado el link para copiarlo', true); }
+    },
+    'jug-aprobar': () => seguro(async () => { await actualizar('jugadores', id, { por_revisar: false }); toast('Jugador aprobado'); }),
+    'baja-aprobar': () => seguro(async () => {
+      const bj = D().bajas.find(x => x.id === id); if (!bj) return;
+      await actualizar('jugadores', bj.jugador_id, { activo: false });
+      await actualizar('bajas', id, { estado: 'aprobada' });
+      toast('Jugador dado de baja');
+    }),
+    'baja-rechazar': () => seguro(async () => { await actualizar('bajas', id, { estado: 'rechazada' }); toast('Reporte de baja rechazado'); }),
+    'cred-reponer': () => seguro(async () => { await actualizar('jugadores', id, { cred_descargas: 0 }); toast('El capitán puede volver a descargar la credencial una vez'); }),
     registro: () => seguro(async () => {
       const g = D().pagos.find(x => x.jugador_id === id && x.concepto === 'registro');
       if (g) await actualizar('pagos', g.id, { pagado: b.checked });
@@ -1314,6 +1387,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 // ---------- arranque ----------
 document.getElementById('nombre-liga').textContent = NOMBRE_LIGA;
+enlazarRegistro();
 iniciar().then(() => { render(); pintarSync(); }).catch(e => {
   console.error(e);
   $app.innerHTML = `<div class="card"><h1>No se pudo conectar</h1><p>${esc(e.message)}</p><p class="muted">Revisa js/config.js y que hayas corrido supabase/schema.sql.</p></div>`;

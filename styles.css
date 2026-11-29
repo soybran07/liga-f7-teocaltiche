@@ -466,3 +466,36 @@ a { color: var(--verde); }
 .flyers-res { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
 .flyers-res figure { margin: 0; display: grid; gap: 8px; }
 .flyers-res img { width: 100%; border-radius: 14px; display: block; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+
+/* ================= LINK DE CAPITANES ================= */
+.registro { max-width: 640px; margin: 0 auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }
+.chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid rgba(255,255,255,.3); }
+.chip.ok { background: rgba(17,168,95,.55); }
+.chip.mal { background: rgba(214,48,49,.7); }
+.chip.ambar { background: rgba(230,160,20,.75); color: #fff; }
+.reg-jug { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--borde); }
+.reg-jug:last-child { border-bottom: 0; }
+.reg-num { font-family: var(--titulo); font-size: 22px; min-width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  background: rgba(255,255,255,.14); border: 1px solid var(--borde); }
+.reg-sub { margin-top: 6px; padding: 10px; border-radius: 12px; background: rgba(0,0,0,.22); border: 1px solid var(--borde); }
+.reg-sub input { margin: 4px 0 8px; }
+.aviso-ok { border-color: rgba(63,227,155,.6); }
+.aviso-rojo { background: rgba(214,48,49,.35); border: 1px solid rgba(255,120,120,.6); border-radius: 12px; padding: 10px; }
+.link-url { font-family: ui-monospace, monospace; font-size: 14px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.3);
+  border: 1px solid var(--borde); word-break: break-all; user-select: all; }
+.link-url.apagado { opacity: .5; text-decoration: line-through; }
+.registro.registro-cred { max-width: none; }
+
+/* Perfil del QR cuando no puede jugar: fondo desvanecido en rojo */
+body[data-alerta=rojo]::before {
+  background: linear-gradient(180deg, rgba(150,10,20,.82) 0%, rgba(120,0,10,.6) 45%, rgba(40,0,0,.85) 100%),
+              url("img/cancha-noche.jpg") 60% 45% / cover no-repeat !important;
+}
+.perfil-alerta { background: rgba(214,48,49,.35); border-color: rgba(255,140,140,.6); text-align: center; font-size: 15px; line-height: 1.5; }
+.perfil-alerta.ambar { background: rgba(230,160,20,.35); border-color: rgba(255,210,120,.6); }
+table.pend td { white-space: normal; }
+table.pend td:last-child { text-align: right; }
+@media screen and (max-width: 860px) { .registro-cred .hoja-pag { zoom: .8; } }
+@media screen and (max-width: 680px) { .registro-cred .hoja-pag { zoom: .55; } }
+@media screen and (max-width: 460px) { .registro-cred .hoja-pag { zoom: .42; } }
