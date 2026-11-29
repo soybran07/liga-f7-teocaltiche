@@ -23,7 +23,7 @@ export function edadDe(j, hoy = new Date()) {
   return f ? edad(f, hoy) : null;
 }
 // Acuerdo de la liga: solo un jugador de 17 años (o más) puede estar en la cancha a la vez.
-export const es17 = j => (edadDe(j) ?? 0) >= 17;
+export const es17 = j => j._17 ?? (edadDe(j) ?? 0) >= 17; // _17: dato que manda Supabase en el link del capitán
 
 export function folioTxt(j) {
   if (!j.folio) return '—';
@@ -80,11 +80,18 @@ async function llenarPerfil(token) {
   document.body.dataset.tema = ramaDe(t);
   const susp = suspensionActiva(j);
   const tj = tarjetasDe(j);
-  let estado, clase;
+  let estado, clase, nota = '';
   if (j.activo === false) { estado = '✗ JUGADOR DADO DE BAJA'; clase = 'rojo'; }
+  else if (!info.registro_pagado) {
+    estado = '✗ AÚN NO PUEDE JUGAR · ADEUDO DE REGISTRO'; clase = 'rojo';
+    nota = `<div class="card perfil-alerta"><b>Debe pagar su registro en mesa para poder jugar.</b><br>
+      Si juega con esta credencial sin haber pagado, el partido se pierde por <b>alineación indebida</b>.</div>`;
+  }
   else if (susp) { estado = `✗ SUSPENDIDO · ${susp.restantes === 1 ? 'falta 1 partido' : `faltan ${susp.restantes} partidos`}`; clase = 'rojo'; }
-  else if (!info.registro_pagado) { estado = '! REGISTRO PENDIENTE'; clase = 'ambar'; }
+  else if (j.por_revisar) { estado = '! PENDIENTE DE REVISIÓN DE LA MESA'; clase = 'ambar';
+    nota = `<div class="card perfil-alerta ambar">Registro pagado. La mesa todavía debe revisar sus documentos antes de que pueda jugar.</div>`; }
   else { estado = '✓ JUGADOR ACTIVO · PUEDE JUGAR'; clase = 'verde'; }
+  if (clase === 'rojo') document.body.dataset.alerta = 'rojo';
   const si = (ok, a, b) => `<span class="${ok ? 'ok' : 'warn'}">${ok ? a : b}</span>`;
   const ahora = new Date().toLocaleString('es-MX', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   cont.innerHTML = `
@@ -92,7 +99,7 @@ async function llenarPerfil(token) {
       <div><div class="num-grande">${j.numero ?? ''}</div></div>
       <div style="flex:1;min-width:0"><h1>${esc(j.nombre)}</h1>
         <div class="muted">${esc(e?.nombre)} · ${liga.nombre}<br>Folio ${folioTxt(j)} · ${esc(t?.temporada || t?.nombre || '')}</div></div></div>
-    <div class="card perfil-estado ${clase}">${estado}</div>
+    <div class="card perfil-estado ${clase}">${estado}</div>${nota}
     <div class="card perfil-cifras"><div><b>${tj.gol}</b><span>Goles</span></div><div><b>${tj.amarilla}</b><span>Amarillas</span></div>
       <div><b>${tj.roja}</b><span>Rojas</span></div><div><b>${tj.azul}</b><span>Azules</span></div></div>
     <div class="card perfil-lineas">
@@ -124,7 +131,7 @@ async function llenarCredenciales(ruta, incluirSinRegistro, hojaPorEquipo) {
   const cont = document.getElementById('hoja-cred');
   if (!cont) return;
   const ordenar = arr => arr.sort((a, b) => (a.numero ?? 999) - (b.numero ?? 999) || a.nombre.localeCompare(b.nombre, 'es'));
-  const deEquipo = id => ordenar(D().jugadores.filter(j => j.equipo_id === id && j.activo !== false && (incluirSinRegistro || estadoPagos(j).registro)));
+  const deEquipo = id => ordenar(D().jugadores.filter(j => j.equipo_id === id && j.activo !== false && (incluirSinRegistro || (estadoPagos(j).registro && !j.por_revisar))));
   let lista, grupos;
   if (ruta.startsWith('j/')) { lista = D().jugadores.filter(j => j.id === ruta.slice(2)); grupos = [lista]; }
   else if (ruta.startsWith('todos/')) {
@@ -164,7 +171,7 @@ function qrSvg(url) {
   return q.createSvgTag({ cellSize: 2, margin: 0, scalable: true });
 }
 
-function tira(j, url) {
+export function tira(j, url) {
   const { e, t, liga } = contexto(j);
   return `<div class="cred-tira" style="--c:${liga.c};--c2:${liga.c2}">
     <div class="cred-cara cred-frente">

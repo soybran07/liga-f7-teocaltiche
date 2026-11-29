@@ -22,6 +22,7 @@ function tarjetaDeMulta(g) {
 export function puedeJugar(j) {
   const motivos = [], avisos = [];
   if (j.activo === false) motivos.push('dado de baja');
+  if (j.por_revisar) motivos.push('alta del capitán pendiente de revisión');
   const ep = estadoPagos(j);
   if (!ep.registro) motivos.push('registro sin pagar');
   for (const g of ep.pendientes.filter(x => x.concepto === 'multa')) {

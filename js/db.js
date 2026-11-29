@@ -1,8 +1,9 @@
 // Capa de datos: Supabase (nube) o localStorage (modo demo).
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
-export const TABLAS = ['torneos', 'equipos', 'jugadores', 'jugadores_privado', 'partidos', 'eventos', 'pagos', 'suspensiones'];
-const SOLO_ADMIN = new Set(['jugadores_privado', 'pagos']);
+export const TABLAS = ['torneos', 'equipos', 'jugadores', 'jugadores_privado', 'partidos', 'eventos', 'pagos', 'suspensiones', 'equipo_links', 'bajas'];
+const SOLO_ADMIN = new Set(['jugadores_privado', 'pagos', 'equipo_links', 'bajas']);
+const NUEVAS_008 = new Set(['equipo_links', 'bajas']); // si falta la migración 008, se sigue sin ellas
 const LS_KEY = 'f7teo-datos-v1';
 
 export const db = { modo: 'demo', data: {}, user: null, esAdmin: false, rol: null, client: null, faltaMigracion: false, faltaRoles: false,
@@ -180,12 +181,14 @@ export async function cargarTodo() {
     guardarDemo();
     return;
   }
+  db.falta008 = false;
   for (const t of TABLAS) {
     if (SOLO_ADMIN.has(t) && !db.esAdmin) { db.data[t] = []; continue; }
     const filas = [];
     for (let desde = 0; ; desde += 1000) {
       const { data, error } = await db.client.from(t).select('*').order('created_at').range(desde, desde + 999);
       if (error && (t === 'pagos' || t === 'suspensiones')) { db.faltaMigracion = true; break; }
+      if (error && NUEVAS_008.has(t)) { db.falta008 = true; break; }
       if (error) throw new Error(`No se pudo leer ${t}: ${error.message}`);
       filas.push(...data);
       if (data.length < 1000) break;
@@ -278,6 +281,14 @@ export async function tokenDe(id) {
 }
 
 // Perfil público por código QR: { jugador_id, registro_pagado, con_adeudo } o null.
+// Llama una función de Supabase (las del link de capitanes).
+export async function rpc(nombre, args) {
+  if (!db.client) await crearCliente();
+  const { data, error } = await db.client.rpc(nombre, args);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export async function perfilPorToken(token) {
   if (db.modo === 'demo' || db.offline) {
     const p = db.data.jugadores_privado.find(x => x.token === token);
