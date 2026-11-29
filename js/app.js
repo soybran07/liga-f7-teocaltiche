@@ -58,6 +58,8 @@ async function seguro(fn) {
   try { await fn(); } catch (e) { console.error(e); toast(e.message || 'Ocurrió un error', true); }
   render();
 }
+// Fecha de partido razonable (evita años como 0202 al teclear).
+const fechaPartidoOk = f => !f || (f >= '2024-01-01' && f <= '2099-12-31');
 const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // ---------- selectores de datos ----------
@@ -707,7 +709,7 @@ function admGenerar(t) {
         <div class="campo"><label>Jornada</label><input name="jornada" type="number" min="1" required value="${Math.max(1, maxJ)}"></div>
         <div class="campo"><label>Local</label><select name="local_id" required>${eqs.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></div>
         <div class="campo"><label>Visitante</label><select name="visita_id" required>${eqs.map((e, i) => `<option value="${e.id}" ${i === 1 ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>
-        <div class="campo"><label>Fecha</label><input name="fecha" type="date"></div>
+        <div class="campo"><label>Fecha</label><input name="fecha" type="date" min="2024-01-01" max="2099-12-31"></div>
         <div class="campo"><label>Hora</label><input name="hora" type="time"></div>
       </div><div class="fila"><button class="btn" type="submit">Agregar partido</button><button class="btn sec" type="button" data-act="cancelar-form">Cancelar</button></div></form></div>`;
 }
@@ -786,7 +788,11 @@ function admResultados(t) {
   const enJ = ps.filter(p => p.jornada === st.jornadaAdmin);
   const selJ = `<div class="fila" style="margin:6px 0 10px"><h2 style="margin:0">Todos los juegos</h2><select data-cambio="jornada" style="width:auto">${jornadas.map(j =>
     `<option value="${j}" ${j === st.jornadaAdmin ? 'selected' : ''}>Jornada ${j}${ps.filter(p => p.jornada === j).every(p => p.estado === 'jugado') ? ' ✓' : ''}</option>`).join('')}</select></div>`;
-  return flyers + cabPend + selJ + enJ.map(p => {
+  const malas = ps.filter(p => !fechaPartidoOk(p.fecha));
+  const avisoFechas = malas.length ? `<div class="card" style="border-color:#f5c518"><b>⚠️ Fechas con el año mal escrito:</b>
+    ${malas.map(p => `<div style="font-size:14px;margin-top:4px">Jornada ${p.jornada}: ${esc(eq.get(p.local_id)?.nombre)} vs ${esc(eq.get(p.visita_id)?.nombre)} · dice ${esc(p.fecha)}</div>`).join('')}
+    <div class="muted" style="font-size:13px;margin-top:6px">Ábrelo con "Fecha, estado y notas" y corrige el año.</div></div>` : '';
+  return flyers + avisoFechas + cabPend + selJ + enJ.map(p => {
     const L = eq.get(p.local_id), V = eq.get(p.visita_id);
     const evs = D().eventos.filter(e => e.partido_id === p.id);
     const goles = evs.filter(e => e.tipo === 'gol').length, tarj = evs.length - goles;
@@ -803,7 +809,7 @@ function admResultados(t) {
         <div class="form-grid">
           <div class="campo"><label>Goles ${esc(L?.nombre)}</label><input name="goles_local" type="number" min="0" value="${p.goles_local ?? ''}"></div>
           <div class="campo"><label>Goles ${esc(V?.nombre)}</label><input name="goles_visita" type="number" min="0" value="${p.goles_visita ?? ''}"></div>
-          <div class="campo"><label>Fecha</label><input name="fecha" type="date" value="${esc(p.fecha || '')}"></div>
+          <div class="campo"><label>Fecha</label><input name="fecha" type="date" min="2024-01-01" max="2099-12-31" value="${esc(p.fecha || '')}"></div>
           <div class="campo"><label>Hora</label><input name="hora" type="time" value="${esc(p.hora || '')}"></div>
           <div class="campo"><label>Estado</label><select name="estado">${['programado', 'jugado', 'suspendido'].map(s => `<option ${s === p.estado ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
           <div class="campo"><label>Notas</label><input name="notas" value="${esc(p.notas || '')}" placeholder="Ej. ganado por default"></div>
@@ -1304,6 +1310,7 @@ $app.addEventListener('submit', ev => {
     generar: () => generarJornadas(f, d),
     'partido-manual': () => {
       if (d.local_id === d.visita_id) { toast('Local y visitante deben ser distintos', true); return; }
+      if (!fechaPartidoOk(d.fecha)) { toast('Revisa el año de la fecha (ej. 2026).', true); return; }
       seguro(async () => {
         await insertar('partidos', { torneo_id: st.torneoId, jornada: Number(d.jornada), local_id: d.local_id, visita_id: d.visita_id,
           fecha: d.fecha, hora: d.hora, cancha: torneo()?.sede || '', estado: 'programado' });
@@ -1315,6 +1322,7 @@ $app.addEventListener('submit', ev => {
       let estado = d.estado;
       if (gl != null && gv != null && estado === 'programado') estado = 'jugado';
       if (estado === 'jugado' && (gl == null || gv == null)) throw new Error('Para marcarlo como jugado escribe los goles de ambos equipos.');
+      if (!fechaPartidoOk(d.fecha)) throw new Error('Revisa el año de la fecha: dice ' + String(d.fecha).slice(0, 4) + '.');
       await actualizar('partidos', f.dataset.id, { goles_local: gl, goles_visita: gv, fecha: d.fecha, hora: d.hora, estado, notas: d.notas });
       toast('Resultado guardado');
     }),
