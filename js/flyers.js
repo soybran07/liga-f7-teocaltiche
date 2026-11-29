@@ -113,21 +113,47 @@ export function armarFlyers(tipos, c) {
           }
         }
       }
+      // Amistosos de esa misma semana (de esta liga y, si se juntó, de la otra).
+      const fJ = ps.map(p => p.fecha).filter(Boolean).sort();
+      let nAmi = 0;
+      if (fJ.length) {
+        const ini = lunesDe(fJ[0]), fin = domingoDe(fJ[fJ.length - 1]);
+        const amis = [...(c.amistosos || []).map(p => ({ ...p, _rama: c.rama })), ...(c.extra?.amistosos || []).map(p => ({ ...p, _rama: c.extra.rama }))]
+          .filter(p => p.fecha && p.fecha >= ini && p.fecha <= fin).map(p => ({ ...p, _ami: true }));
+        (c.eqTodos || []).forEach(e => eq.set(e.id, e));
+        nAmi = amis.length; ps = ps.concat(amis);
+      }
+      if (nAmi) subExtra += ` · ${nAmi} amistoso${nAmi === 1 ? '' : 's'}`;
       ps.sort(orden);
       const jugadosJ = ps.filter(p => p.estado === 'jugado').length;
       out.push({ tipo, titulo: j ? `JORNADA ${j}` : 'PRÓXIMA JORNADA',
         sub: j ? `${ps.length} partidos${jugadosJ ? ` · ${jugadosJ} ya jugado${jugadosJ === 1 ? '' : 's'}` : ''}${subExtra}` : '',
-        sede, partidos: ps, eq, mezcla: !!subExtra, vacio: 'No hay partidos en esta jornada.' });
+        sede, partidos: ps, eq, mezcla: new Set(ps.map(p => p._rama)).size > 1, marcarAmi: true, vacio: 'No hay partidos en esta jornada.' });
     } else if (tipo === 'amistosos') {
-      // Amistosos (no cuentan en la tabla) desde el lunes de esta semana; con la otra liga si se pidió juntar.
+      // Amistosos (no cuentan en la tabla) desde el lunes de esta semana. Si se pidió juntar la otra liga,
+      // salen también sus amistosos y sus juegos de jornada de esas mismas semanas.
       const desde = lunesDe(isoDe(new Date()));
       const eq = new Map((c.eqTodos || c.equipos).map(e => [e.id, e]));
-      let ps = (c.amistosos || []).map(p => ({ ...p, _rama: c.rama }));
-      const otros = (c.extra?.amistosos || []).map(p => ({ ...p, _rama: c.extra.rama }));
-      ps = ps.concat(otros).filter(p => !p.fecha || p.fecha >= desde)
-        .sort((a, b) => String(a.fecha || '9').localeCompare(String(b.fecha || '9')) || String(a.hora || '').localeCompare(String(b.hora || '')));
-      out.push({ tipo, titulo: 'PARTIDOS AMISTOSOS', sub: ps.length ? `${ps.length} partido${ps.length === 1 ? '' : 's'} · no cuentan para la tabla` : '',
-        sede: ps.find(p => p.cancha)?.cancha || c.torneo.sede || '', partidos: ps, eq, mezcla: otros.length > 0,
+      const ami = (lista, rama) => (lista || []).map(p => ({ ...p, _rama: rama, _ami: true }));
+      let ps = ami(c.amistosos, c.rama).concat(c.extra ? ami(c.extra.amistosos, c.extra.rama) : [])
+        .filter(p => !p.fecha || p.fecha >= desde);
+      let subLiga = '';
+      const fechas = ps.map(p => p.fecha).filter(Boolean).sort();
+      if (c.extra && fechas.length) {
+        const ini = lunesDe(fechas[0]), fin = domingoDe(fechas[fechas.length - 1]);
+        const liga = c.extra.partidos.filter(p => p.fecha && p.fecha >= ini && p.fecha <= fin).map(p => ({ ...p, _rama: c.extra.rama }));
+        if (liga.length) {
+          const js = [...new Set(liga.map(p => p.jornada))].sort((x, y) => x - y);
+          subLiga = ` · ${c.extra.rama === 'femenil' ? 'Femenil' : 'Varonil'} jornada ${js.join(' y ')}`;
+          ps = ps.concat(liga);
+        }
+      }
+      ps.sort((x, y) => String(x.fecha || '9').localeCompare(String(y.fecha || '9')) || String(x.hora || '').localeCompare(String(y.hora || '')));
+      const nA = ps.filter(p => p._ami).length;
+      out.push({ tipo, titulo: subLiga ? 'PARTIDOS DE LA SEMANA' : 'PARTIDOS AMISTOSOS',
+        sub: ps.length ? `${nA} amistoso${nA === 1 ? '' : 's'}${subLiga || ' · no cuentan para la tabla'}` : '',
+        sede: ps.find(p => p.cancha)?.cancha || c.torneo.sede || '', partidos: ps, eq,
+        mezcla: new Set(ps.map(p => p._rama)).size > 1, marcarAmi: !!subLiga,
         vacio: 'No hay amistosos programados.' });
     } else if (tipo === 'limpio') {
       const m = new Map(c.equipos.map(e => [e.id, { equipo: e, amarilla: 0, roja: 0, azul: 0 }]));
@@ -400,10 +426,12 @@ function pPartidos(g, f, a, col) {
   }
   const leyenda = f.mezcla ? 34 : 0;
   const dias = filas.filter(r => r.dia !== undefined).length, nP = f.partidos.length;
-  const altoDia = 48;
-  const alto = Math.max(54, Math.min(150, Math.floor((a.h - sedeAlto - leyenda - dias * altoDia) / nP)));
+  const libre = a.h - sedeAlto - leyenda;
+  // Si son muchos partidos, se encogen los renglones para que quepan todos.
+  const altoDia = nP * 54 + dias * 48 > libre ? 36 : 48;
+  const alto = Math.max(34, Math.min(150, Math.floor((libre - dias * altoDia) / nP)));
   const fs = Math.max(20, Math.min(38, Math.round(alto * .28)));
-  const centro = a.x + a.w / 2, anchoM = Math.max(150, Math.min(190, alto * 1.4)), lado = (a.w - anchoM) / 2 - 20 - (f.mezcla ? 34 : 0);
+  const centro = a.x + a.w / 2, anchoM = Math.max(150, Math.min(190, alto * 1.4)), lado = (a.w - anchoM) / 2 - 20 - (f.mezcla || f.marcarAmi ? 40 : 0);
   let y = a.y + sedeAlto + leyenda;
   for (const r of filas) {
     if (r.dia !== undefined) {
@@ -417,7 +445,9 @@ function pPartidos(g, f, a, col) {
     if (otraLiga) { g.lineWidth = 4; g.strokeStyle = otraLiga.claro; g.stroke(); }
     const L = f.eq.get(p.local_id)?.nombre || '', V = f.eq.get(p.visita_id)?.nombre || '';
     const jugado = p.estado === 'jugado' && p.goles_local != null;
-    if (otraLiga) texto(g, p._rama === 'femenil' ? 'FEM' : 'VAR', a.x + 2, mid, { size: 15, peso: '900', base: 'middle', color: otraLiga.claro });
+    const ami = p._ami && f.marcarAmi;
+    if (otraLiga) texto(g, p._rama === 'femenil' ? 'FEM' : 'VAR', a.x + 2, ami ? mid - 8 : mid, { size: 15, peso: '900', base: 'middle', color: otraLiga.claro });
+    if (ami) texto(g, 'AMIST.', a.x + 2, otraLiga ? mid + 9 : mid, { size: 12, peso: '900', base: 'middle', color: '#ffd76a' });
     const gL = Number(p.goles_local), gV = Number(p.goles_visita);
     texto(g, L, centro - anchoM / 2 - 20, mid, { size: fs, peso: '800', alin: 'right', base: 'middle', maxW: lado,
       color: jugado && gL < gV ? 'rgba(255,255,255,.7)' : '#fff' });
@@ -428,7 +458,7 @@ function pPartidos(g, f, a, col) {
     g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.4)'; g.stroke();
     const enCaja = jugado ? `${gL} - ${gV}` : p.estado === 'suspendido' ? 'SUSP.' : (hora(p.hora) || 'VS');
     texto(g, enCaja, centro, mid + 2, { size: jugado ? fs + 8 : fs, fuente: FUENTE_T, peso: '400', alin: 'center', base: 'middle', maxW: anchoM - 16 });
-    if (jugado && f.tipo !== 'resultados') texto(g, 'FINAL', centro, mid + alto * .3 + 14, { size: 14, peso: '800', alin: 'center', color: 'rgba(255,255,255,.75)' });
+    if (jugado && f.tipo !== 'resultados' && alto >= 64) texto(g, 'FINAL', centro, mid + alto * .3 + 14, { size: 14, peso: '800', alin: 'center', color: 'rgba(255,255,255,.75)' });
     const mismaSede = (x, y) => { x = String(x || '').toLowerCase().trim(); y = String(y || '').toLowerCase().trim(); return !x || !y || x.includes(y) || y.includes(x); };
     if (!mismaSede(p.cancha, f.sede)) texto(g, p.cancha, centro, y + alto - 8, { size: 16, peso: '600', alin: 'center', color: 'rgba(255,255,255,.75)', maxW: a.w - 40 });
     y += alto;
