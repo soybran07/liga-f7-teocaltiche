@@ -55,3 +55,20 @@ export function tablaDisciplina(torneo, eventos, jugadoresPorId, equiposPorId) {
   }).filter(r => r.jugador)
     .sort((a, b) => b.roja - a.roja || b.amarilla - a.amarilla || b.azul - a.azul);
 }
+
+// Jornada en curso según el calendario: la primera jornada cuyo último partido es hoy o después.
+// Si todas ya pasaron, la última. Una jornada vieja con un juego sin capturar ya no "atora" la jornada actual.
+// Si los partidos no tienen fecha, se usa la primera jornada con partidos por jugar.
+export function jornadaEnCurso(partidos, hoy) {
+  const ps = partidos.filter(p => p.estado !== 'borrador');
+  if (!ps.length) return null;
+  if (!hoy) { const d = new Date(); hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  const fin = new Map();
+  ps.forEach(p => { if (p.fecha && String(p.fecha) > (fin.get(p.jornada) || '')) fin.set(p.jornada, String(p.fecha)); });
+  if (fin.size) {
+    const js = [...fin.keys()].sort((a, b) => a - b);
+    return js.find(j => fin.get(j) >= hoy) ?? js[js.length - 1];
+  }
+  const prog = ps.filter(p => p.estado === 'programado');
+  return prog.length ? Math.min(...prog.map(p => p.jornada)) : Math.max(...ps.map(p => p.jornada));
+}

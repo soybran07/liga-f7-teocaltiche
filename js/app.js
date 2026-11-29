@@ -3,7 +3,7 @@ import { vistaPerfil, vistaCredenciales, estadoPagos, suspensionActiva, folioTxt
 import { vistaCedula, puedeJugar } from './cedula.js';
 import { unirGrupos, calendarizar, enfrentamientos, acomodarEnJornadas, equilibrarLocalia } from './roundrobin.js';
 const claveP = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-import { tablaPosiciones, tablaGoleo, tablaDisciplina } from './stats.js';
+import { tablaPosiciones, tablaGoleo, tablaDisciplina, jornadaEnCurso } from './stats.js';
 import { NOMBRE_LIGA } from './config.js';
 import { revisarJugador, fechaDeCurp } from './validar.js';
 import { TIPOS_FLYER, armarFlyers, dibujarFlyer } from './flyers.js';
@@ -782,7 +782,7 @@ function admResultados(t) {
       <div class="fila"><a class="btn sec" href="#/cedula/${p.id}">📝 Crear cédula</a><button class="btn" data-act="capturar" data-id="${p.id}">Capturar resultado</button></div></div>`;
   const cabPend = lista.length ? `<div class="card"><h2 style="margin-top:0">${porCapturar.length ? `Por capturar (${porCapturar.length})` : 'Próximos juegos'}</h2>${lista.map(filaPend).join('')}</div>` : '';
   const jornadas = [...new Set(ps.map(p => p.jornada))];
-  if (!jornadas.includes(st.jornadaAdmin)) st.jornadaAdmin = (pend[0] || ps[ps.length - 1]).jornada;
+  if (!jornadas.includes(st.jornadaAdmin)) st.jornadaAdmin = jornadaEnCurso(ps, hoy) ?? ps[ps.length - 1].jornada;
   const enJ = ps.filter(p => p.jornada === st.jornadaAdmin);
   const selJ = `<div class="fila" style="margin:6px 0 10px"><h2 style="margin:0">Todos los juegos</h2><select data-cambio="jornada" style="width:auto">${jornadas.map(j =>
     `<option value="${j}" ${j === st.jornadaAdmin ? 'selected' : ''}>Jornada ${j}${ps.filter(p => p.jornada === j).every(p => p.estado === 'jugado') ? ' ✓' : ''}</option>`).join('')}</select></div>`;
@@ -951,7 +951,7 @@ function vistaCapitan(pest = '') {
   const goleadores = `<div class="card"><h2 style="margin-top:0">Goleadores del equipo</h2>
     ${goleo.length ? `<table><tbody>${goleo.map((x, i) => `<tr><td>${i + 1}</td><td class="izq">${esc(x.j.nombre)}</td><td><b>${x.tj.gol}</b></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Todavía sin goles.</p>'}</div>`;
   const misPs = ps.filter(p => p.local_id === e.id || p.visita_id === e.id);
-  const prox = misPs.filter(p => p.estado === 'programado').sort((a, b) => String(a.fecha || '9').localeCompare(String(b.fecha || '9'))).slice(0, 3);
+  const prox = misPs.filter(p => p.estado === 'programado' && (!p.fecha || p.fecha >= hoyISO())).sort((a, b) => String(a.fecha || '9').localeCompare(String(b.fecha || '9'))).slice(0, 3);
   const jug = misPs.filter(p => p.estado === 'jugado').sort((a, b) => b.jornada - a.jornada);
   const partidos = `<div class="card"><h2 style="margin-top:0">Próximos partidos</h2>${prox.length ? prox.map(p => filaPartido(p, eq)).join('') : '<p class="muted">No hay partidos programados.</p>'}
     <h2>Resultados</h2>${jug.length ? jug.map(p => filaPartido(p, eq)).join('') : '<p class="muted">Todavía no hay resultados.</p>'}
