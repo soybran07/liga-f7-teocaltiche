@@ -184,9 +184,13 @@ a.btn { text-decoration: none; display: inline-block; }
 /* ================= LIQUID GLASS ================= */
 body::before {
   content: ""; position: fixed; inset: 0; z-index: -1;
-  background: linear-gradient(180deg, var(--tinte) 0%, rgba(0,0,0,.25) 40%, rgba(0,0,0,.6) 100%),
-              url("img/cancha.jpg") center 60% / cover no-repeat;
+  /* Foto de la cancha de noche: la pared blanca es muy clara, por eso el velo oscuro es más fuerte */
+  background: linear-gradient(180deg, var(--tinte) 0%, rgba(0,0,0,.42) 40%, rgba(0,0,0,.7) 100%),
+              url("img/cancha-noche.jpg") 60% 45% / cover no-repeat;
   transition: background .4s;
+}
+@media (max-width: 560px) {
+  body::before { background-position: 0 0, 62% 50%; } /* en celular, la portería y el escudo al centro */
 }
 .card, .liga-card, .tabs button, .topbar, .toast, .aviso, .datos div, input, select, textarea, .btn.sec, .marcador {
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
@@ -452,3 +456,13 @@ a { color: var(--verde); }
 .liga-pill.femenil:hover, .liga-pill.femenil.activo { background: var(--c-femenil); border-color: #fff; }
 .liga-pill.activo { box-shadow: 0 0 0 2px rgba(255,255,255,.4); }
 .liga-pill.nueva { border-style: dashed; }
+
+/* ================= FLYERS ================= */
+.flyer-ops { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.flyer-op { display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 12px; border-radius: 14px;
+  background: rgba(255,255,255,.08); border: 1px solid var(--borde); color: #fff; font-weight: 600; cursor: pointer; }
+.flyer-op input { width: auto; flex: none; margin: 0; padding: 0; height: auto; accent-color: var(--verde); }
+.flyer-op:has(input:checked) { background: var(--verde-2); border-color: var(--verde); }
+.flyers-res { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+.flyers-res figure { margin: 0; display: grid; gap: 8px; }
+.flyers-res img { width: 100%; border-radius: 14px; display: block; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
