@@ -440,6 +440,7 @@ async function generarIds(t) {
 }
 
 // ----- Link de registro para capitanes -----
+const privDe = id => D().jugadores_privado.find(p => p.id === id);
 const linkDe = eid => (D().equipo_links || []).find(l => l.equipo_id === eid);
 const urlLink = l => `${location.origin}${location.pathname}#/registro/${l.token}`;
 const tokenLink = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16)).replace(/-/g, '').slice(0, 16);
@@ -470,8 +471,9 @@ function panelPendientesLink(eqs) {
     ${nuevos.length ? `<h3>Jugadores nuevos por revisar (${nuevos.length})</h3><div class="tabla-wrap"><table class="pend"><tbody>${nuevos.map(j => `<tr>
       <td>${j.numero ?? ''}</td><td class="izq"><b>${esc(j.nombre)}</b><div class="muted" style="font-size:12px">${esc(eq.get(j.equipo_id)?.nombre)} · ${estadoPagos(j).registro ? 'registro pagado' : '<span style="color:#ffd166">debe registro</span>'}</div></td>
       <td class="izq"><button class="btn chico" data-act="jug-aprobar" data-id="${j.id}">Aprobar</button>
-        <button class="btn sec chico" data-act="ir-jugador" data-id="${j.id}" data-equipo="${j.equipo_id}">Revisar datos</button></td></tr>`).join('')}</tbody></table></div>
-      <p class="muted" style="font-size:12px">Revisa su CURP y fecha. Al aprobar deja de estar "por revisar"; para jugar además necesita su registro pagado.</p>` : ''}
+        <button class="btn sec chico" data-act="ir-jugador" data-id="${j.id}" data-equipo="${j.equipo_id}">Revisar datos</button>
+        ${privDe(j.id)?.curp ? `<button class="btn sec chico" data-act="curp-renapo" data-id="${j.id}">Verificar CURP en RENAPO</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted" style="font-size:12px">La página ya revisó que la CURP sea válida y que no esté repetida. "Verificar CURP en RENAPO" la copia y abre la consulta oficial del gobierno: pégala y compara nombre y fecha. Al aprobar deja de estar "por revisar"; para jugar además necesita su registro pagado.</p>` : ''}
     ${bajas.length ? `<h3>Bajas reportadas (${bajas.length})</h3><div class="tabla-wrap"><table class="pend"><tbody>${bajas.map(b => `<tr>
       <td class="izq"><b>${esc(jug.get(b.jugador_id)?.nombre || '¿?')}</b><div class="muted" style="font-size:12px">${esc(eq.get(b.equipo_id)?.nombre)}${b.motivo ? ` · “${esc(b.motivo)}”` : ''}</div></td>
       <td class="izq">${db.rol === 'admin' ? `<button class="btn peligro chico" data-act="baja-aprobar" data-id="${b.id}">Dar de baja</button>
@@ -1077,6 +1079,11 @@ $app.addEventListener('click', ev => {
     'link-copiar': async () => {
       const l = linkDe(id); if (!l) return;
       try { await navigator.clipboard.writeText(urlLink(l)); toast('Link copiado'); } catch { toast('No se pudo copiar; mantén presionado el link para copiarlo', true); }
+    },
+    'curp-renapo': async () => {
+      const c = privDe(id)?.curp || '';
+      try { await navigator.clipboard.writeText(c); toast(`CURP ${c} copiada: pégala en la página de RENAPO`); } catch { toast(`CURP: ${c}`); }
+      window.open('https://www.gob.mx/curp/', '_blank', 'noopener');
     },
     'jug-aprobar': () => seguro(async () => { await actualizar('jugadores', id, { por_revisar: false }); toast('Jugador aprobado'); }),
     'baja-aprobar': () => seguro(async () => {

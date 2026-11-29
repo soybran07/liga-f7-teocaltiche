@@ -1,6 +1,37 @@
 // Revisión de CURP, fecha de nacimiento y edad de los jugadores.
 
 const RE_CURP = /^[A-Z]{4}\d{6}[HMX][A-Z]{5}[0-9A-Z]\d$/;
+// Claves de estado válidas (posiciones 12-13); NE = nacido en el extranjero.
+const ESTADOS = new Set('AS BC BS CC CL CM CS CH DF DG GT GR HG JC MC MN MS NT NL OC PL QT QR SP SL SR TC TS TL VZ YN ZS NE'.split(' '));
+const DIC = '0123456789ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
+
+// Dígito verificador oficial de RENAPO (último carácter de la CURP).
+export function digitoCurp(c) {
+  let s = 0;
+  for (let i = 0; i < 17; i++) s += DIC.indexOf(c[i]) * (18 - i);
+  return (10 - (s % 10)) % 10;
+}
+
+// Problemas graves de una CURP (vacía = la CURP es válida). Detecta errores de dedo y CURPs inventadas.
+export function erroresCurp(curp) {
+  const c = String(curp || '').trim().toUpperCase();
+  if (!c) return ['Falta la CURP'];
+  if (c.length !== 18) return ['La CURP debe tener 18 caracteres'];
+  if (!RE_CURP.test(c)) return ['La CURP no tiene el formato correcto'];
+  const e = [];
+  if (!fechaDeCurp(c)) e.push('La fecha dentro de la CURP no existe');
+  if (!ESTADOS.has(c.slice(11, 13))) e.push('La clave de estado de la CURP no existe');
+  if (digitoCurp(c) !== Number(c[17])) e.push('La CURP no es válida (el dígito verificador no cuadra; revisa que esté bien escrita)');
+  return e;
+}
+
+// Aviso suave: las iniciales de la CURP (apellidos y nombre) deberían aparecer en el nombre escrito.
+export function curpCuadraConNombre(curp, nombre) {
+  const c = String(curp || '').toUpperCase();
+  const ini = new Set(String(nombre || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean).map(w => w[0]));
+  if (!ini.size || c.length < 4) return true;
+  return [c[0], c[2], c[3]].every(l => l === 'X' || ini.has(l));
+}
 
 // Fecha de nacimiento (AAAA-MM-DD) que trae la CURP, o null si la CURP no es válida.
 export function fechaDeCurp(curp) {
@@ -38,7 +69,8 @@ export function revisarJugador(priv = {}, categoria = '', hoy = new Date()) {
   const avisos = [];
   const curp = String(priv.curp || '').trim().toUpperCase();
   const fecha = priv.fecha_nac || '';
-  if (curp && !RE_CURP.test(curp)) avisos.push('CURP con formato inválido');
+  if (curp) avisos.push(...erroresCurp(curp));
+  else avisos.push('Sin CURP');
   const fCurp = curp ? fechaDeCurp(curp) : null;
   if (!fecha) {
     avisos.push(fCurp ? 'Sin fecha (la CURP dice ' + fCurp + ')' : 'Sin fecha de nacimiento');
