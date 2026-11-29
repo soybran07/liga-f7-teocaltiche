@@ -4,7 +4,7 @@
 const CACHE = 'f7teo-v11';
 const BASE = [
   './', 'index.html', 'styles.css', 'manifest.json',
-  'js/app.js', 'js/db.js', 'js/config.js', 'js/credenciales.js', 'js/cedula.js', 'js/roundrobin.js', 'js/stats.js', 'js/validar.js', 'js/vendor/qrcode.js',
+  'js/app.js', 'js/db.js', 'js/config.js', 'js/credenciales.js', 'js/cedula.js', 'js/roundrobin.js', 'js/stats.js', 'js/validar.js', 'js/flyers.js', 'js/vendor/qrcode.js',
   'img/logo-varonil.png', 'img/logo-femenil.png', 'img/cancha-noche.jpg',
 ];
 const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';

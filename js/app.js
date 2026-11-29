@@ -6,6 +6,7 @@ const claveP = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 import { tablaPosiciones, tablaGoleo, tablaDisciplina } from './stats.js';
 import { NOMBRE_LIGA } from './config.js';
 import { revisarJugador, fechaDeCurp } from './validar.js';
+import { TIPOS_FLYER, armarFlyers, dibujarFlyer } from './flyers.js';
 
 const $app = document.getElementById('app');
 const PREF = 'f7teo-pref-v1';
@@ -26,6 +27,7 @@ const st = {
   vistaPrevia: null,      // partidos generados sin guardar
   usuarios: null,         // panel de control: { cargando, lista, yo, error }
   passDe: null,           // usuario al que se le cambia la contraseña
+  flyers: null,           // generador de flyers: { sel: [...], formato, creando, res: [{ nombre, url, blob }] }
 };
 const guardarPref = () => { try { localStorage.setItem(PREF, JSON.stringify({ torneoId: st.torneoId })); } catch { } };
 
@@ -532,6 +534,53 @@ function resumenRevision(t, eqs, priv) {
     <p class="muted" style="font-size:13px">Verifica con la consulta gratuita de CURP en gob.mx o con el acta de nacimiento.</p></div>`;
 }
 
+// ----- Flyers para redes -----
+function botonFlyers() {
+  return `<div class="fila" style="justify-content:flex-end;margin:0 0 10px"><button class="btn" data-act="flyers-abrir">🖼️ ${st.flyers ? 'Cerrar flyers' : 'Generar flyers'}</button></div>`;
+}
+function panelFlyers(t) {
+  const fl = st.flyers;
+  if (!fl) return '';
+  const opciones = TIPOS_FLYER.map(([id, txt]) => `<label class="flyer-op"><input type="checkbox" name="flyer-tipo" value="${id}" ${fl.sel.includes(id) ? 'checked' : ''}> ${txt}</label>`).join('');
+  const formatos = [['post', 'Publicación (4:5)'], ['historia', 'Historia / estado (9:16)']].map(([id, txt]) =>
+    `<label class="flyer-op"><input type="radio" name="flyer-formato" value="${id}" ${fl.formato === id ? 'checked' : ''}> ${txt}</label>`).join('');
+  const res = fl.res?.length ? `<div class="flyers-res">${fl.res.map((r, i) => `<figure>
+      <a href="${r.url}" target="_blank" rel="noopener"><img src="${r.url}" alt="${esc(r.nombre)}"></a>
+      <div class="fila" style="justify-content:center"><a class="btn chico" href="${r.url}" download="${esc(r.archivo)}">Descargar</a>
+      ${navigator.canShare ? `<button class="btn sec chico" data-act="flyers-compartir" data-id="${i}">Compartir</button>` : ''}</div></figure>`).join('')}</div>` : '';
+  return `<div class="card"><h2 style="margin-top:0">Generar flyers · ${esc(t.nombre)}</h2>
+    <p class="muted" style="margin-top:0">¿De qué quieres sacar la información? Se usan las estadísticas a la fecha. Puedes elegir varias y sale un flyer de cada una.</p>
+    <div class="flyer-ops">${opciones}</div>
+    <p style="margin:12px 0 6px"><b>Tamaño</b></p><div class="flyer-ops">${formatos}</div>
+    <div class="fila" style="margin-top:12px"><button class="btn" data-act="flyers-generar" ${fl.creando ? 'disabled' : ''}>${fl.creando ? 'Creando…' : 'Crear flyers'}</button>
+      <button class="btn sec" data-act="flyers-todos">Elegir todas</button></div>
+    ${res}</div>`;
+}
+function limpiarFlyers() { st.flyers?.res?.forEach(r => URL.revokeObjectURL(r.url)); }
+async function generarFlyers(t) {
+  const fl = st.flyers;
+  if (!fl.sel.length) { toast('Elige al menos una opción', true); return; }
+  fl.creando = true; render();
+  try {
+    const eqs = equiposDe(t.id);
+    const datos = armarFlyers(fl.sel, {
+      torneo: t, rama: ramaDe(t), equipos: eqs, partidos: partidosDe(t.id).filter(p => p.estado !== 'borrador'),
+      eventos: eventosDeTorneo(t.id), jugadores: D().jugadores.filter(j => eqs.some(e => e.id === j.equipo_id)),
+    });
+    limpiarFlyers();
+    const res = [];
+    for (const f of datos) {
+      const blob = await dibujarFlyer(f, { rama: ramaDe(t), torneo: t, formato: fl.formato });
+      const nombre = f.titulo.charAt(0) + f.titulo.slice(1).toLowerCase();
+      const archivo = `flyer-${f.titulo.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`;
+      res.push({ nombre, archivo, blob, url: URL.createObjectURL(blob) });
+    }
+    fl.res = res;
+    toast(res.length === 1 ? 'Flyer listo' : `${res.length} flyers listos`);
+  } catch (e) { console.error(e); toast(e.message || 'No se pudieron crear los flyers', true); }
+  fl.creando = false; render();
+}
+
 // ----- Generar jornadas -----
 function siguienteLunes(desdeISO) {
   const d = desdeISO ? new Date(desdeISO + 'T12:00:00') : new Date();
@@ -566,7 +615,7 @@ function admGenerar(t) {
           <td><input type="time" value="${esc(p.hora || '')}" data-cambio="b-hora" data-id="${p.id}"></td>
           <td><button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">x</button></td></tr>`).join('')}</tbody></table></div></div>`).join('')}
     </div>` : '';
-  return `<div class="card"><h2 style="margin-top:0">Generar jornadas que faltan</h2>
+  return botonFlyers() + panelFlyers(t) + `<div class="card"><h2 style="margin-top:0">Generar jornadas que faltan</h2>
     <p class="muted">${eqs.length} equipos · ${publicados.length} partidos publicados hasta la jornada ${Math.max(0, ...publicados.map(p => p.jornada))}.
       ${faltanIda ? `Faltan <b>${faltanIda}</b> cruces de la ida (equipos que todavía no se enfrentan).` : 'Ya se enfrentaron todos en la ida.'}
       Se arman jornadas con rivales que no se han enfrentado y, si marcas la vuelta, después se repite todo con la localía invertida. Todo queda en <b>borrador</b> hasta que lo publiques.</p>
@@ -652,6 +701,7 @@ function admResultados(t) {
   if (st.cap) return pantallaCaptura();
   const ps = partidosDe(t.id).filter(p => p.estado !== 'borrador');
   if (!ps.length) return `<div class="card vacio">No hay partidos publicados.${db.rol === 'admin' ? ' Ve a "Generar jornadas".' : ''}</div>`;
+  const flyers = botonFlyers() + panelFlyers(t);
   const eq = mapa(equiposDe(t.id));
   const hoy = hoyISO();
   const pend = ps.filter(p => p.estado === 'programado').sort((a, b) => String(a.fecha || '9').localeCompare(String(b.fecha || '9')) || String(a.hora || '').localeCompare(String(b.hora || '')));
@@ -667,7 +717,7 @@ function admResultados(t) {
   const enJ = ps.filter(p => p.jornada === st.jornadaAdmin);
   const selJ = `<div class="fila" style="margin:6px 0 10px"><h2 style="margin:0">Todos los juegos</h2><select data-cambio="jornada" style="width:auto">${jornadas.map(j =>
     `<option value="${j}" ${j === st.jornadaAdmin ? 'selected' : ''}>Jornada ${j}${ps.filter(p => p.jornada === j).every(p => p.estado === 'jugado') ? ' ✓' : ''}</option>`).join('')}</select></div>`;
-  return cabPend + selJ + enJ.map(p => {
+  return flyers + cabPend + selJ + enJ.map(p => {
     const L = eq.get(p.local_id), V = eq.get(p.visita_id);
     const evs = D().eventos.filter(e => e.partido_id === p.id);
     const goles = evs.filter(e => e.tipo === 'gol').length, tarj = evs.length - goles;
@@ -1008,6 +1058,19 @@ $app.addEventListener('click', ev => {
     'cap-menos': () => { const v = st.cap.c[id]; const tp = b.dataset.tipo; const min = esPresidente() ? 0 : (st.cap.base[id]?.[tp] || 0); if (v && v[tp] > min) v[tp]--; render(); },
     'cap-manual': () => { const p = D().partidos.find(x => x.id === st.cap.id); const [gl, gv] = marcadorCaptura(p); st.cap.manual = b.checked; st.cap.gl = gl; st.cap.gv = gv; render(); },
     'cap-cancelar': () => { st.cap = null; render(); },
+    'flyers-abrir': () => { if (st.flyers) { limpiarFlyers(); st.flyers = null; } else st.flyers = { sel: ['tabla', 'goleo'], formato: 'post', res: [] }; render(); },
+    'flyers-todos': () => { st.flyers.sel = TIPOS_FLYER.map(x => x[0]); render(); },
+    'flyers-generar': () => {
+      st.flyers.sel = [...$app.querySelectorAll('[name=flyer-tipo]:checked')].map(x => x.value);
+      st.flyers.formato = $app.querySelector('[name=flyer-formato]:checked')?.value || 'post';
+      generarFlyers(torneo());
+    },
+    'flyers-compartir': async () => {
+      const r = st.flyers?.res?.[Number(id)]; if (!r) return;
+      const file = new File([r.blob], r.archivo, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: r.nombre }); } catch { /* cancelado */ } }
+      else toast('Tu navegador no deja compartir imágenes; usa Descargar', true);
+    },
     'cap-guardar': () => seguro(guardarCaptura),
     'pagos-equipo': () => { st.pagosEquipo = st.pagosEquipo === id ? null : id; render(); },
     detalles: () => { st.abierto = st.abierto === id ? null : id; render(); },
