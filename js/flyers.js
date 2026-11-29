@@ -75,16 +75,20 @@ export function armarFlyers(tipos, c) {
     } else if (tipo === 'resultados') {
       const ps = jugados.filter(p => p.jornada === ultimaJ)
         .sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.hora || '').localeCompare(String(b.hora || '')));
-      out.push({ tipo, titulo: ultimaJ ? `RESULTADOS · JORNADA ${ultimaJ}` : 'RESULTADOS', sub: ps[0]?.fecha ? fechaLarga(ps[0].fecha) : corte,
-        partidos: ps, eq: eqPorId, vacio: 'Aún no hay partidos jugados.' });
+      out.push({ tipo, titulo: ultimaJ ? `RESULTADOS · JORNADA ${ultimaJ}` : 'RESULTADOS', sub: corte,
+        sede: ps.find(p => p.cancha)?.cancha || c.torneo.sede || '', partidos: ps, eq: eqPorId, vacio: 'Aún no hay partidos jugados.' });
     } else if (tipo === 'proxima') {
+      // Jornada en curso o la siguiente: la primera con partidos por jugar. Salen TODOS sus partidos
+      // (los ya jugados con marcador), separados por día, con la sede.
       const prog = c.partidos.filter(p => p.estado === 'programado');
       const j = prog.length ? Math.min(...prog.map(p => p.jornada)) : 0;
-      const ps = prog.filter(p => p.jornada === j)
+      const ps = c.partidos.filter(p => p.jornada === j)
         .sort((a, b) => String(a.fecha || '9').localeCompare(String(b.fecha || '9')) || String(a.hora || '').localeCompare(String(b.hora || '')));
       const sede = ps.find(p => p.cancha)?.cancha || c.torneo.sede || '';
-      out.push({ tipo, titulo: j ? `JORNADA ${j}` : 'PRÓXIMA JORNADA', sub: j ? `Próximos partidos${sede ? ' · ' + sede : ''}` : '',
-        partidos: ps, eq: eqPorId, vacio: 'No hay partidos programados.' });
+      const jugados = ps.filter(p => p.estado === 'jugado').length;
+      out.push({ tipo, titulo: j ? `JORNADA ${j}` : 'PRÓXIMA JORNADA',
+        sub: j ? (jugados ? `${ps.length} partidos · ${jugados} ya jugado${jugados === 1 ? '' : 's'}` : `${ps.length} partidos`) : '',
+        sede, partidos: ps, eq: eqPorId, vacio: 'No hay partidos programados.' });
     } else if (tipo === 'limpio') {
       const m = new Map(c.equipos.map(e => [e.id, { equipo: e, amarilla: 0, roja: 0, azul: 0 }]));
       const jPorId = new Map(c.jugadores.map(j => [j.id, j]));
@@ -334,28 +338,45 @@ function pEquipoTop(g, f, a, col, borroso) {
 }
 
 function pPartidos(g, f, a, col) {
-  const n = f.partidos.length;
-  const alto = Math.min(170, Math.floor(a.h / n));
-  const fs = Math.max(22, Math.min(40, Math.round(alto * .26)));
-  const centro = a.x + a.w / 2, anchoM = 190, lado = (a.w - anchoM) / 2 - 20;
-  f.partidos.forEach((p, i) => {
-    const y = a.y + i * alto, mid = y + alto / 2;
-    caja(g, a.x - 10, y + 8, a.w + 20, alto - 16, 26); g.fillStyle = 'rgba(255,255,255,.09)'; g.fill();
+  // Renglones: encabezado por día y luego sus partidos.
+  const filas = [];
+  let dia = null;
+  for (const p of f.partidos) {
+    if (p.fecha !== dia) { dia = p.fecha; filas.push({ dia }); }
+    filas.push({ p });
+  }
+  const sedeAlto = f.sede ? 64 : 0;
+  if (f.sede) {
+    caja(g, a.x - 10, a.y, a.w + 20, 50, 25); g.fillStyle = col.fuerte + 'cc'; g.fill();
+    texto(g, `SEDE: ${f.sede}`, a.x + a.w / 2, a.y + 26, { size: 26, peso: '800', alin: 'center', base: 'middle', maxW: a.w - 30 });
+  }
+  const dias = filas.filter(r => r.dia !== undefined).length, nP = f.partidos.length;
+  const altoDia = 48;
+  const alto = Math.max(64, Math.min(150, Math.floor((a.h - sedeAlto - dias * altoDia) / nP)));
+  const fs = Math.max(20, Math.min(38, Math.round(alto * .28)));
+  const centro = a.x + a.w / 2, anchoM = Math.max(150, Math.min(190, alto * 1.4)), lado = (a.w - anchoM) / 2 - 20;
+  let y = a.y + sedeAlto;
+  for (const r of filas) {
+    if (r.dia !== undefined) {
+      texto(g, fechaLarga(r.dia).toUpperCase(), a.x + 4, y + altoDia - 14, { size: 24, peso: '800', color: col.claro, maxW: a.w });
+      y += altoDia; continue;
+    }
+    const p = r.p, mid = y + alto / 2;
+    caja(g, a.x - 10, y + 5, a.w + 20, alto - 10, 22); g.fillStyle = 'rgba(255,255,255,.09)'; g.fill();
     const L = f.eq.get(p.local_id)?.nombre || '', V = f.eq.get(p.visita_id)?.nombre || '';
-    const jugado = f.tipo === 'resultados';
+    const jugado = p.estado === 'jugado' && p.goles_local != null;
     const gL = Number(p.goles_local), gV = Number(p.goles_visita);
-    texto(g, L, centro - anchoM / 2 - 20, mid - (jugado ? 0 : fs * .2), { size: fs, peso: '800', alin: 'right', base: 'middle', maxW: lado,
+    texto(g, L, centro - anchoM / 2 - 20, mid, { size: fs, peso: '800', alin: 'right', base: 'middle', maxW: lado,
       color: jugado && gL < gV ? 'rgba(255,255,255,.7)' : '#fff' });
-    texto(g, V, centro + anchoM / 2 + 20, mid - (jugado ? 0 : fs * .2), { size: fs, peso: '800', base: 'middle', maxW: lado,
+    texto(g, V, centro + anchoM / 2 + 20, mid, { size: fs, peso: '800', base: 'middle', maxW: lado,
       color: jugado && gV < gL ? 'rgba(255,255,255,.7)' : '#fff' });
-    caja(g, centro - anchoM / 2, mid - alto * .3, anchoM, alto * .6, 22);
+    caja(g, centro - anchoM / 2, mid - alto * .3, anchoM, alto * .6, 18);
     g.fillStyle = jugado ? col.fuerte : 'rgba(255,255,255,.16)'; g.fill();
     g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.4)'; g.stroke();
-    if (jugado) texto(g, `${gL} - ${gV}`, centro, mid + 2, { size: fs + 12, fuente: FUENTE_T, peso: '400', alin: 'center', base: 'middle', maxW: anchoM - 20 });
-    else {
-      texto(g, hora(p.hora) || 'VS', centro, mid + 2, { size: fs, fuente: FUENTE_T, peso: '400', alin: 'center', base: 'middle', maxW: anchoM - 20 });
-      texto(g, fechaLarga(p.fecha), a.x + 14, y + 8 + Math.round(fs * .75), { size: Math.round(fs * .55), peso: '700', color: col.claro });
-    }
-    if (jugado && p.notas) texto(g, p.notas, centro, y + alto - 16, { size: Math.round(fs * .5), peso: '600', alin: 'center', color: 'rgba(255,255,255,.7)', maxW: a.w - 40 });
-  });
+    const enCaja = jugado ? `${gL} - ${gV}` : p.estado === 'suspendido' ? 'SUSP.' : (hora(p.hora) || 'VS');
+    texto(g, enCaja, centro, mid + 2, { size: jugado ? fs + 8 : fs, fuente: FUENTE_T, peso: '400', alin: 'center', base: 'middle', maxW: anchoM - 16 });
+    if (jugado && f.tipo === 'proxima') texto(g, 'FINAL', centro, mid + alto * .3 + 14, { size: 14, peso: '800', alin: 'center', color: 'rgba(255,255,255,.75)' });
+    if (p.cancha && f.sede && p.cancha !== f.sede) texto(g, p.cancha, centro, y + alto - 8, { size: 16, peso: '600', alin: 'center', color: 'rgba(255,255,255,.75)', maxW: a.w - 40 });
+    y += alto;
+  }
 }
