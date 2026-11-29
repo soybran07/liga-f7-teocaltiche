@@ -602,13 +602,26 @@ function panelFlyers(t) {
       <a href="${r.url}" target="_blank" rel="noopener"><img src="${r.url}" alt="${esc(r.nombre)}"></a>
       <div class="fila" style="justify-content:center"><a class="btn chico" href="${r.url}" download="${esc(r.archivo)}">Descargar</a>
       ${navigator.canShare ? `<button class="btn sec chico" data-act="flyers-compartir" data-id="${i}">Compartir</button>` : ''}</div></figure>`).join('')}</div>` : '';
+  const jornadas = [...new Set(partidosDe(t.id).filter(p => p.estado !== 'borrador').map(p => p.jornada))].sort((a, b) => a - b);
+  const selJ = `<select name="flyer-jornada" style="width:auto;min-width:220px"><option value="">Jornada actual (automática)</option>
+    ${jornadas.map(j => `<option value="${j}" ${String(fl.jornada) === String(j) ? 'selected' : ''}>Jornada ${j}</option>`).join('')}</select>`;
+  const otra = otraLigaDe(t);
+  const mezcla = otra ? `<label class="flyer-op" style="margin-top:8px"><input type="checkbox" name="flyer-mezcla" ${fl.mezcla ? 'checked' : ''}>
+    Juntar en el mismo flyer los partidos de la ${ramaDe(otra) === 'femenil' ? 'Liga Juvenil Femenil (contorno lila)' : 'Liga Juvenil Varonil (contorno verde)'} de esa semana</label>` : '';
   return `<div class="card"><h2 style="margin-top:0">Generar flyers · ${esc(t.nombre)}</h2>
-    <p class="muted" style="margin-top:0">¿De qué quieres sacar la información? Se usan las estadísticas a la fecha. Puedes elegir varias y sale un flyer de cada una.</p>
+    <p class="muted" style="margin-top:0">¿De qué quieres sacar la información? Puedes elegir varias y sale un flyer de cada una.</p>
     <div class="flyer-ops">${opciones}</div>
+    <p style="margin:12px 0 6px"><b>Jornada</b> <span class="muted" style="font-size:13px">(los partidos y resultados son de esa jornada; las tablas cuentan hasta esa jornada)</span></p>
+    ${selJ}${mezcla ? `<div class="flyer-ops">${mezcla}</div>` : ''}
     <p style="margin:12px 0 6px"><b>Tamaño</b></p><div class="flyer-ops">${formatos}</div>
     <div class="fila" style="margin-top:12px"><button class="btn" data-act="flyers-generar" ${fl.creando ? 'disabled' : ''}>${fl.creando ? 'Creando…' : 'Crear flyers'}</button>
       <button class="btn sec" data-act="flyers-todos">Elegir todas</button></div>
     ${res}</div>`;
+}
+// Torneo activo de la otra rama (para juntar varonil y femenil en el flyer de partidos).
+function otraLigaDe(t) {
+  const r = ramaDe(t) === 'femenil' ? 'varonil' : 'femenil';
+  return torneosDe(r).find(x => x.activo !== false) || null;
 }
 function limpiarFlyers() { st.flyers?.res?.forEach(r => URL.revokeObjectURL(r.url)); }
 async function generarFlyers(t) {
@@ -620,6 +633,8 @@ async function generarFlyers(t) {
     const datos = armarFlyers(fl.sel, {
       torneo: t, rama: ramaDe(t), equipos: eqs, partidos: partidosDe(t.id).filter(p => p.estado !== 'borrador'),
       eventos: eventosDeTorneo(t.id), jugadores: D().jugadores.filter(j => eqs.some(e => e.id === j.equipo_id)),
+      jornada: fl.jornada ? Number(fl.jornada) : null,
+      extra: (() => { const o = fl.mezcla && otraLigaDe(t); return o ? { rama: ramaDe(o), equipos: equiposDe(o.id), partidos: partidosDe(o.id).filter(p => p.estado !== 'borrador') } : null; })(),
     });
     limpiarFlyers();
     const res = [];
@@ -1143,6 +1158,8 @@ $app.addEventListener('click', ev => {
     'flyers-generar': () => {
       st.flyers.sel = [...$app.querySelectorAll('[name=flyer-tipo]:checked')].map(x => x.value);
       st.flyers.formato = $app.querySelector('[name=flyer-formato]:checked')?.value || 'post';
+      st.flyers.jornada = $app.querySelector('[name=flyer-jornada]')?.value || '';
+      st.flyers.mezcla = !!$app.querySelector('[name=flyer-mezcla]')?.checked;
       generarFlyers(torneo());
     },
     'flyers-compartir': async () => {
