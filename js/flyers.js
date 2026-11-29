@@ -1,7 +1,7 @@
 // Flyers para redes: imágenes PNG con las estadísticas a la fecha, logos de la liga,
 // la foto de la cancha de fondo y paneles "liquid glass". Se dibujan en un <canvas>,
 // así funcionan sin internet y se pueden descargar o compartir desde el celular.
-import { tablaPosiciones, tablaGoleo } from './stats.js';
+import { tablaPosiciones, tablaGoleo, jornadaEnCurso } from './stats.js';
 
 export const TIPOS_FLYER = [
   ['tabla', 'Tabla de posiciones'],
@@ -90,10 +90,9 @@ export function armarFlyers(tipos, c) {
       out.push({ tipo, titulo: ultimaJ ? `RESULTADOS · JORNADA ${ultimaJ}` : 'RESULTADOS', sub: corte,
         sede: ps.find(p => p.cancha)?.cancha || c.torneo.sede || '', partidos: ps, eq: eqPorId, vacio: 'Aún no hay partidos jugados.' });
     } else if (tipo === 'proxima') {
-      // Jornada en curso o la siguiente: la primera con partidos por jugar. Salen TODOS sus partidos
+      // Jornada en curso según las fechas (la de esta semana o la siguiente). Salen TODOS sus partidos
       // (los ya jugados con marcador), separados por día, con la sede.
-      const prog = todos.filter(p => p.estado === 'programado');
-      const j = c.jornada || (prog.length ? Math.min(...prog.map(p => p.jornada)) : Math.max(0, ...todos.map(p => p.jornada)));
+      const j = c.jornada || jornadaEnCurso(todos) || 0;
       const orden = (a, b) => String(a.fecha || '9').localeCompare(String(b.fecha || '9')) || String(a.hora || '').localeCompare(String(b.hora || ''));
       let ps = todos.filter(p => p.jornada === j).map(p => ({ ...p, _rama: c.rama }));
       const sede = ps.find(p => p.cancha)?.cancha || c.torneo.sede || '';
