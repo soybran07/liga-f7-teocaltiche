@@ -1,7 +1,7 @@
 // Guarda la página en el teléfono para abrirla sin internet (en la cancha).
 // Archivos propios: primero internet (para tener siempre lo más nuevo) y si no hay, la copia guardada.
 // Librerías externas con versión fija: primero la copia guardada.
-const CACHE = 'f7teo-v19';
+const CACHE = 'f7teo-v20';
 const BASE = [
   './', 'index.html', 'styles.css', 'manifest.json',
   'js/app.js', 'js/db.js', 'js/config.js', 'js/credenciales.js', 'js/cedula.js', 'js/roundrobin.js', 'js/stats.js', 'js/validar.js', 'js/flyers.js', 'js/registro.js', 'js/vendor/qrcode.js',
@@ -12,7 +12,7 @@ const SUPABASE_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+
 self.addEventListener('install', ev => {
   ev.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    await c.addAll(BASE);
+    await c.addAll(BASE.map(u => new Request(u, { cache: 'reload' })));
     try { await c.add(SUPABASE_JS); } catch { /* se guarda en la siguiente visita */ }
     self.skipWaiting();
   })());
@@ -38,7 +38,8 @@ self.addEventListener('fetch', ev => {
 async function primeroRed(req) {
   const c = await caches.open(CACHE);
   try {
-    const r = await fetch(req);
+    // no-cache: pregunta al servidor si hay versión nueva (sin esperar los 10 min de caché del navegador).
+    const r = await fetch(req, { cache: 'no-cache' });
     if (r.ok) c.put(req, r.clone());
     return r;
   } catch {
