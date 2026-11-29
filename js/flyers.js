@@ -11,6 +11,7 @@ export const TIPOS_FLYER = [
   ['resultados', 'Resultados de la jornada'],
   ['proxima', 'Partidos de la jornada (calendario)'],
   ['limpio', 'Juego limpio (menos tarjetas)'],
+  ['amistosos', 'Partidos amistosos'],
 ];
 
 const COLORES = {
@@ -117,6 +118,17 @@ export function armarFlyers(tipos, c) {
       out.push({ tipo, titulo: j ? `JORNADA ${j}` : 'PRÓXIMA JORNADA',
         sub: j ? `${ps.length} partidos${jugadosJ ? ` · ${jugadosJ} ya jugado${jugadosJ === 1 ? '' : 's'}` : ''}${subExtra}` : '',
         sede, partidos: ps, eq, mezcla: !!subExtra, vacio: 'No hay partidos en esta jornada.' });
+    } else if (tipo === 'amistosos') {
+      // Amistosos (no cuentan en la tabla) desde el lunes de esta semana; con la otra liga si se pidió juntar.
+      const desde = lunesDe(isoDe(new Date()));
+      const eq = new Map((c.eqTodos || c.equipos).map(e => [e.id, e]));
+      let ps = (c.amistosos || []).map(p => ({ ...p, _rama: c.rama }));
+      const otros = (c.extra?.amistosos || []).map(p => ({ ...p, _rama: c.extra.rama }));
+      ps = ps.concat(otros).filter(p => !p.fecha || p.fecha >= desde)
+        .sort((a, b) => String(a.fecha || '9').localeCompare(String(b.fecha || '9')) || String(a.hora || '').localeCompare(String(b.hora || '')));
+      out.push({ tipo, titulo: 'PARTIDOS AMISTOSOS', sub: ps.length ? `${ps.length} partido${ps.length === 1 ? '' : 's'} · no cuentan para la tabla` : '',
+        sede: ps.find(p => p.cancha)?.cancha || c.torneo.sede || '', partidos: ps, eq, mezcla: otros.length > 0,
+        vacio: 'No hay amistosos programados.' });
     } else if (tipo === 'limpio') {
       const m = new Map(c.equipos.map(e => [e.id, { equipo: e, amarilla: 0, roja: 0, azul: 0 }]));
       const jPorId = new Map(c.jugadores.map(j => [j.id, j]));
@@ -248,7 +260,7 @@ export async function dibujarFlyer(f, { rama, torneo, formato = 'post' }) {
   const area = { x: px + 36, y: y + 36, w: pw - 72, h: ph - 72 };
   const lleno = (f.filas && f.filas.length) || (f.partidos && f.partidos.length);
   if (!lleno) texto(g, f.vacio || 'Sin datos', W / 2, y + ph / 2, { size: 40, alin: 'center', base: 'middle', maxW: area.w });
-  else ({ tabla: pTabla, goleo: pGoleo, ofensiva: pEquipoTop, defensa: pEquipoTop, limpio: pEquipoTop, resultados: pPartidos, proxima: pPartidos })[f.tipo](g, f, area, col, borroso);
+  else ({ tabla: pTabla, goleo: pGoleo, ofensiva: pEquipoTop, defensa: pEquipoTop, limpio: pEquipoTop, resultados: pPartidos, proxima: pPartidos, amistosos: pPartidos })[f.tipo](g, f, area, col, borroso);
 
   // Pie: página y QR para ver más estadísticas
   const qrT = 170, yq = H - pie + 30, xq = W - M - qrT;
@@ -416,7 +428,7 @@ function pPartidos(g, f, a, col) {
     g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.4)'; g.stroke();
     const enCaja = jugado ? `${gL} - ${gV}` : p.estado === 'suspendido' ? 'SUSP.' : (hora(p.hora) || 'VS');
     texto(g, enCaja, centro, mid + 2, { size: jugado ? fs + 8 : fs, fuente: FUENTE_T, peso: '400', alin: 'center', base: 'middle', maxW: anchoM - 16 });
-    if (jugado && f.tipo === 'proxima') texto(g, 'FINAL', centro, mid + alto * .3 + 14, { size: 14, peso: '800', alin: 'center', color: 'rgba(255,255,255,.75)' });
+    if (jugado && f.tipo !== 'resultados') texto(g, 'FINAL', centro, mid + alto * .3 + 14, { size: 14, peso: '800', alin: 'center', color: 'rgba(255,255,255,.75)' });
     const mismaSede = (x, y) => { x = String(x || '').toLowerCase().trim(); y = String(y || '').toLowerCase().trim(); return !x || !y || x.includes(y) || y.includes(x); };
     if (!mismaSede(p.cancha, f.sede)) texto(g, p.cancha, centro, y + alto - 8, { size: 16, peso: '600', alin: 'center', color: 'rgba(255,255,255,.75)', maxW: a.w - 40 });
     y += alto;

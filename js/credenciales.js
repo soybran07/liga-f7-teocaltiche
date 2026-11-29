@@ -32,7 +32,7 @@ export function folioTxt(j) {
 
 // Suspensión vigente: cuenta los partidos jugados por su equipo después del partido de origen (o de la fecha).
 export function suspensionActiva(j) {
-  const ps = D().partidos.filter(p => p.estado === 'jugado' && (p.local_id === j.equipo_id || p.visita_id === j.equipo_id));
+  const ps = D().partidos.filter(p => p.estado === 'jugado' && Number(p.jornada) !== 0 && (p.local_id === j.equipo_id || p.visita_id === j.equipo_id));
   for (const s of D().suspensiones.filter(x => x.jugador_id === j.id)) {
     const origen = s.partido_id && D().partidos.find(p => p.id === s.partido_id);
     const cumplidos = ps.filter(p => origen ? p.jornada > origen.jornada : (p.fecha && p.fecha > s.fecha)).length;
