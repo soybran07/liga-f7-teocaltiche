@@ -72,13 +72,17 @@ const torneo = (rama = st.rama) => {
   return ts.find(t => t.id === st.torneoId) || ts[0] || null;
 };
 const equiposDe = tid => D().equipos.filter(e => e.torneo_id === tid).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-const partidosDe = tid => D().partidos.filter(p => p.torneo_id === tid)
+// Amistosos: se guardan como partidos de la "jornada 0". No cuentan para tabla, goleo, multas ni suspensiones.
+const esAmistoso = p => Number(p.jornada) === 0;
+const amistososDe = tid => D().partidos.filter(p => p.torneo_id === tid && esAmistoso(p))
+  .sort((a, b) => String(a.fecha || '9').localeCompare(String(b.fecha || '9')) || String(a.hora || '').localeCompare(String(b.hora || '')));
+const partidosDe = tid => D().partidos.filter(p => p.torneo_id === tid && !esAmistoso(p))
   .sort((a, b) => a.jornada - b.jornada || String(a.fecha || '9').localeCompare(String(b.fecha || '9')) || String(a.hora || '').localeCompare(String(b.hora || '')));
 const jugadoresDe = eid => D().jugadores.filter(j => j.equipo_id === eid)
   .sort((a, b) => (a.numero ?? 999) - (b.numero ?? 999) || a.nombre.localeCompare(b.nombre, 'es'));
 const mapa = arr => new Map(arr.map(x => [x.id, x]));
 function eventosDeTorneo(tid) {
-  const ids = new Set(D().partidos.filter(p => p.torneo_id === tid).map(p => p.id));
+  const ids = new Set(D().partidos.filter(p => p.torneo_id === tid && !esAmistoso(p)).map(p => p.id));
   return D().eventos.filter(e => ids.has(e.partido_id));
 }
 const grupos = eqs => [...new Set(eqs.map(e => (e.grupo || '').trim()).filter(Boolean))].sort();
@@ -142,7 +146,7 @@ function cifrasDe(rama) {
   const ts = new Set(torneosDe(rama).filter(t => t.activo !== false).map(t => t.id));
   const eqs = D().equipos.filter(e => ts.has(e.torneo_id));
   const eqIds = new Set(eqs.map(e => e.id));
-  const ps = D().partidos.filter(p => ts.has(p.torneo_id));
+  const ps = D().partidos.filter(p => ts.has(p.torneo_id) && !esAmistoso(p));
   const psIds = new Set(ps.map(p => p.id));
   return {
     equipos: eqs.length,
@@ -206,7 +210,11 @@ function filaPartido(p, eq) {
 
 function pubCalendario(t) {
   const ps = partidosDe(t.id).filter(p => p.estado !== 'borrador');
-  if (!ps.length) return `<div class="card vacio">Aún no hay jornadas programadas.</div>`;
+  const hoy = hoyISO();
+  const ams = amistososDe(t.id).filter(p => p.estado !== 'borrador' && (!p.fecha || p.fecha >= hoy || p.estado === 'jugado'));
+  const cardAms = ams.length ? `<div class="card"><h3 style="margin:0 0 4px">Amistosos</h3>
+    <p class="muted" style="margin:0;font-size:13px">No cuentan para la tabla.</p>${ams.map(p => filaPartido(p, mapa(D().equipos))).join('')}</div>` : '';
+  if (!ps.length) return cardAms + `<div class="card vacio">Aún no hay jornadas programadas.</div>`;
   const eq = mapa(equiposDe(t.id));
   const porJ = new Map();
   ps.forEach(p => { if (!porJ.has(p.jornada)) porJ.set(p.jornada, []); porJ.get(p.jornada).push(p); });
@@ -216,7 +224,7 @@ function pubCalendario(t) {
     return `<div class="card"><div class="fila entre"><h3 style="margin:0">Jornada ${j}</h3>
       ${descansan.length ? `<span class="muted" style="font-size:13px">Descansa: ${descansan.map(esc).join(', ')}</span>` : ''}</div>
       ${lista.map(p => filaPartido(p, eq)).join('')}</div>`;
-  }).join('');
+  }).join('') + cardAms;
 }
 
 function tablaHTML(filas) {
@@ -609,7 +617,7 @@ function panelFlyers(t) {
     ${jornadas.map(j => `<option value="${j}" ${String(fl.jornada) === String(j) ? 'selected' : ''}>Jornada ${j}</option>`).join('')}</select>`;
   const otra = otraLigaDe(t);
   const mezcla = otra ? `<label class="flyer-op" style="margin-top:8px"><input type="checkbox" name="flyer-mezcla" ${fl.mezcla ? 'checked' : ''}>
-    Juntar en el mismo flyer los partidos de la ${ramaDe(otra) === 'femenil' ? 'Liga Juvenil Femenil (contorno lila)' : 'Liga Juvenil Varonil (contorno verde)'} de esa semana</label>` : '';
+    Juntar en el mismo flyer los partidos (y amistosos) de la ${ramaDe(otra) === 'femenil' ? 'Liga Juvenil Femenil (contorno lila)' : 'Liga Juvenil Varonil (contorno verde)'} de esa semana</label>` : '';
   return `<div class="card"><h2 style="margin-top:0">Generar flyers · ${esc(t.nombre)}</h2>
     <p class="muted" style="margin-top:0">¿De qué quieres sacar la información? Puedes elegir varias y sale un flyer de cada una.</p>
     <div class="flyer-ops">${opciones}</div>
@@ -636,7 +644,8 @@ async function generarFlyers(t) {
       torneo: t, rama: ramaDe(t), equipos: eqs, partidos: partidosDe(t.id).filter(p => p.estado !== 'borrador'),
       eventos: eventosDeTorneo(t.id), jugadores: D().jugadores.filter(j => eqs.some(e => e.id === j.equipo_id)),
       jornada: fl.jornada ? Number(fl.jornada) : null,
-      extra: (() => { const o = fl.mezcla && otraLigaDe(t); return o ? { rama: ramaDe(o), equipos: equiposDe(o.id), partidos: partidosDe(o.id).filter(p => p.estado !== 'borrador') } : null; })(),
+      amistosos: amistososDe(t.id), eqTodos: D().equipos,
+      extra: (() => { const o = fl.mezcla && otraLigaDe(t); return o ? { rama: ramaDe(o), equipos: equiposDe(o.id), partidos: partidosDe(o.id).filter(p => p.estado !== 'borrador'), amistosos: amistososDe(o.id) } : null; })(),
     });
     limpiarFlyers();
     const res = [];
@@ -711,7 +720,7 @@ function admGenerar(t) {
         <div class="campo"><label>Visitante</label><select name="visita_id" required>${eqs.map((e, i) => `<option value="${e.id}" ${i === 1 ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>
         <div class="campo"><label>Fecha</label><input name="fecha" type="date" min="2024-01-01" max="2099-12-31"></div>
         <div class="campo"><label>Hora</label><input name="hora" type="time"></div>
-      </div><div class="fila"><button class="btn" type="submit">Agregar partido</button><button class="btn sec" type="button" data-act="cancelar-form">Cancelar</button></div></form></div>`;
+      </div><div class="fila"><button class="btn" type="submit">Agregar partido</button><button class="btn sec" type="button" data-act="cancelar-form">Cancelar</button></div></form></div>` + panelAmistosos(t);
 }
 
 function generarJornadas(f, d) {
@@ -771,7 +780,7 @@ const MAX_TIPO = { gol: 30, amarilla: 2, roja: 1, azul: 5 };
 function admResultados(t) {
   if (st.cap) return pantallaCaptura();
   const ps = partidosDe(t.id).filter(p => p.estado !== 'borrador');
-  if (!ps.length) return `<div class="card vacio">No hay partidos publicados.${db.rol === 'admin' ? ' Ve a "Generar jornadas".' : ''}</div>`;
+  if (!ps.length) return botonFlyers() + panelFlyers(t) + `<div class="card vacio">No hay partidos publicados.${db.rol === 'admin' ? ' Ve a "Generar jornadas".' : ''}</div>` + panelAmistosos(t);
   const flyers = botonFlyers() + panelFlyers(t);
   const eq = mapa(equiposDe(t.id));
   const hoy = hoyISO();
@@ -792,7 +801,7 @@ function admResultados(t) {
   const avisoFechas = malas.length ? `<div class="card" style="border-color:#f5c518"><b>⚠️ Fechas con el año mal escrito:</b>
     ${malas.map(p => `<div style="font-size:14px;margin-top:4px">Jornada ${p.jornada}: ${esc(eq.get(p.local_id)?.nombre)} vs ${esc(eq.get(p.visita_id)?.nombre)} · dice ${esc(p.fecha)}</div>`).join('')}
     <div class="muted" style="font-size:13px;margin-top:6px">Ábrelo con "Fecha, estado y notas" y corrige el año.</div></div>` : '';
-  return flyers + avisoFechas + cabPend + selJ + enJ.map(p => {
+  return flyers + avisoFechas + cabPend + panelAmistosos(t) + selJ + enJ.map(p => {
     const L = eq.get(p.local_id), V = eq.get(p.visita_id);
     const evs = D().eventos.filter(e => e.partido_id === p.id);
     const goles = evs.filter(e => e.tipo === 'gol').length, tarj = evs.length - goles;
@@ -805,7 +814,14 @@ function admResultados(t) {
       <div class="fila" style="justify-content:center">${p.estado === 'jugado' ? '' : `<a class="btn sec" href="#/cedula/${p.id}">📝 Crear cédula</a>`}<button class="btn" data-act="capturar" data-id="${p.id}">${p.estado === 'jugado' ? 'Corregir resultado' : 'Capturar resultado'}</button>
         <button class="btn sec chico" data-act="detalles" data-id="${p.id}">${st.abierto === p.id ? 'Ocultar' : 'Fecha, estado y notas'}</button>
         ${db.rol === 'admin' ? `<button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">Borrar</button>` : ''}</div>
-      ${st.abierto === p.id ? `<form data-form="resultado" data-id="${p.id}" style="margin-top:10px">
+      ${st.abierto === p.id ? formPartido(p, L, V) : ''}
+    </div>`;
+  }).join('');
+}
+
+// Formulario de marcador, fecha, hora, estado y notas de un partido (también de los amistosos).
+function formPartido(p, L, V) {
+  return `<form data-form="resultado" data-id="${p.id}" style="margin-top:10px">
         <div class="form-grid">
           <div class="campo"><label>Goles ${esc(L?.nombre)}</label><input name="goles_local" type="number" min="0" value="${p.goles_local ?? ''}"></div>
           <div class="campo"><label>Goles ${esc(V?.nombre)}</label><input name="goles_visita" type="number" min="0" value="${p.goles_visita ?? ''}"></div>
@@ -813,9 +829,38 @@ function admResultados(t) {
           <div class="campo"><label>Hora</label><input name="hora" type="time" value="${esc(p.hora || '')}"></div>
           <div class="campo"><label>Estado</label><select name="estado">${['programado', 'jugado', 'suspendido'].map(s => `<option ${s === p.estado ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
           <div class="campo"><label>Notas</label><input name="notas" value="${esc(p.notas || '')}" placeholder="Ej. ganado por default"></div>
-        </div><div class="fila"><button class="btn chico" type="submit">Guardar</button><button class="btn sec chico" type="button" data-act="cancelar-form">Cancelar</button></div></form>` : ''}
-    </div>`;
+        </div><div class="fila"><button class="btn chico" type="submit">Guardar</button><button class="btn sec chico" type="button" data-act="cancelar-form">Cancelar</button></div></form>`;
+}
+
+// ----- Partidos amistosos (cualquier liga; rivales de cualquier torneo) -----
+function panelAmistosos(t) {
+  const eqT = mapa(D().equipos);
+  const ams = amistososDe(t.id);
+  const opts = sel => D().torneos.map(tr => {
+    const es = equiposDe(tr.id); if (!es.length) return '';
+    return `<optgroup label="${esc(tr.nombre)}">${es.map(e => `<option value="${e.id}" ${e.id === sel ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</optgroup>`;
   }).join('');
+  const propios = equiposDe(t.id);
+  const lista = ams.map(p => {
+    const L = eqT.get(p.local_id), V = eqT.get(p.visita_id);
+    const jugado = p.estado === 'jugado' && p.goles_local != null;
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--borde)">
+      <div class="fila entre"><div><b>${esc(L?.nombre || '¿?')}</b> ${jugado ? `<b>${p.goles_local} – ${p.goles_visita}</b>` : 'vs'} <b>${esc(V?.nombre || '¿?')}</b>
+        <div class="muted" style="font-size:13px">Amistoso · ${fmtFecha(p.fecha)} ${fmtHora(p.hora)}${p.cancha ? ' · ' + esc(p.cancha) : ''} · ${p.estado}</div></div>
+      <div class="fila"><button class="btn sec chico" data-act="detalles" data-id="${p.id}">${st.abierto === p.id ? 'Ocultar' : 'Marcador y fecha'}</button>
+        ${db.rol === 'admin' ? `<button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">Borrar</button>` : ''}</div></div>
+      ${st.abierto === p.id ? formPartido(p, L, V) : ''}</div>`;
+  }).join('');
+  return `<div class="card"><h2 style="margin-top:0">Partidos amistosos</h2>
+    <p class="muted" style="margin-top:0">No cuentan para la tabla, el goleo, las multas ni las suspensiones. El rival puede ser de cualquier liga. Salen en el flyer "Partidos amistosos".</p>
+    ${lista || '<p class="muted">Todavía no hay amistosos.</p>'}
+    ${db.rol === 'admin' ? `<form data-form="amistoso" style="margin-top:12px"><div class="form-grid">
+      <div class="campo"><label>Local</label><select name="local_id" required>${opts(propios[0]?.id)}</select></div>
+      <div class="campo"><label>Visitante</label><select name="visita_id" required>${opts(propios[1]?.id)}</select></div>
+      <div class="campo"><label>Fecha</label><input name="fecha" type="date" required min="2024-01-01" max="2099-12-31"></div>
+      <div class="campo"><label>Hora</label><input name="hora" type="time"></div>
+      <div class="campo"><label>Cancha</label><input name="cancha" value="${esc(t.sede || '')}"></div>
+    </div><button class="btn" type="submit">Agregar amistoso</button></form>` : ''}</div>`;
 }
 
 function abrirCaptura(id) {
@@ -1315,6 +1360,15 @@ $app.addEventListener('submit', ev => {
         await insertar('partidos', { torneo_id: st.torneoId, jornada: Number(d.jornada), local_id: d.local_id, visita_id: d.visita_id,
           fecha: d.fecha, hora: d.hora, cancha: torneo()?.sede || '', estado: 'programado' });
         toast('Partido agregado');
+      });
+    },
+    amistoso: () => {
+      if (d.local_id === d.visita_id) { toast('Local y visitante deben ser distintos', true); return; }
+      if (!d.fecha || !fechaPartidoOk(d.fecha)) { toast('Revisa la fecha (año 2024 o después).', true); return; }
+      seguro(async () => {
+        await insertar('partidos', { torneo_id: st.torneoId, jornada: 0, local_id: d.local_id, visita_id: d.visita_id,
+          fecha: d.fecha, hora: d.hora || null, cancha: d.cancha || torneo()?.sede || '', estado: 'programado' });
+        toast('Amistoso agregado');
       });
     },
     resultado: () => seguro(async () => {
