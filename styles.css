@@ -551,3 +551,33 @@ table.pend td:last-child { text-align: right; }
 .ced-qrreg svg { width: 16mm; height: 16mm; display: block; }
 .topnav a.nav-reg { border-color: transparent; opacity: .85; }
 .topnav a.nav-reg:hover, .topnav a.nav-reg.activo { background: rgba(255,255,255,.15); opacity: 1; }
+
+/* ---------- Ajustes de celular (que nada se salga de los bordes) ---------- */
+.solo-cel { display: none; }
+html, body { overflow-x: clip; max-width: 100%; }
+.reg-hoja { overflow-wrap: anywhere; }
+.reg-sanciones th, .reg-sanciones td { white-space: normal; }
+@media (max-width: 640px) {
+  .topnav { gap: 4px; }
+  .topnav a { padding: 5px 10px; font-size: 12.5px; }
+  .contenedor { padding-left: 10px; padding-right: 10px; }
+  .reg-hoja { padding: 14px 12px; font-size: 13.5px; line-height: 1.45; border-radius: 10px; }
+  .reg-cab { grid-template-columns: 44px 1fr 44px; gap: 8px; }
+  .reg-cab img { width: 44px; height: 44px; }
+  .reg-cab h1 { font-size: 21px; }
+  .reg-cab p { font-size: 12.5px; }
+  .reg-cab small { font-size: 11px; }
+  .reg-cap h2 { font-size: 16px; margin-top: 16px; padding-left: 8px; border-left-width: 4px; }
+  .reg-cap h2 span { font-size: 10px; }
+  .reg-hoja ul { margin-left: 16px; }
+  .reg-sanciones table { font-size: 12px; table-layout: fixed; }
+  .reg-sanciones th { font-size: 10.5px; padding: 5px 6px; }
+  .reg-sanciones td { padding: 5px 6px; }
+  .reg-sanciones th:last-child { width: 30%; }
+  .reg-promo { gap: 12px; }
+  .reg-promo-qr { width: 96px; height: 96px; }
+}
+@media (max-width: 640px) {
+  .solo-pc { display: none; } .solo-cel { display: inline; }
+  .topnav a { padding: 5px 9px; }
+}
