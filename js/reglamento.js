@@ -36,13 +36,15 @@ const CAPITULOS = [
   ['Uniforme y seguridad', [
     'El uniforme mínimo es la <b>playera del mismo color para todo el equipo</b>, con número. Short y medias se recomiendan del mismo color, pero no es obligatorio.',
     'El portero usa un color diferente al de los demás jugadores y al del árbitro.',
-    'Se recomienda el uso de espinilleras. Se juega con tenis o tacos para pasto sintético.',
+    '<b>Las espinilleras son obligatorias.</b> Jugar sin ellas se castiga con <b>1 falta directa acumulativa</b> cada vez que el árbitro o la mesa lo detecte durante el juego. Se juega con tenis o tacos para pasto sintético.',
     'Están prohibidos aretes, cadenas, anillos, pulseras, gorras y cualquier objeto que pueda lastimar. El jugador que no se los quite no puede jugar.',
   ]],
   ['Duración y forma de juego', [
     'El partido se juega en <b>dos tiempos de 25 minutos</b> con un descanso de hasta 5 minutos. Al medio tiempo los equipos cambian de lado.',
     'La tolerancia para presentarse es de <b>10 minutos</b> después de la hora programada. Si un equipo no completa 5 jugadores a tiempo, pierde el partido por default.',
-    'El torneo se juega <b>todos contra todos a ida y vuelta</b>: cada equipo se enfrenta dos veces con cada rival.',
+    'Los partidos del torneo se sortean a <b>ida y vuelta</b>: cada equipo se enfrenta <b>dos veces</b> con cada rival.',
+    ['Al terminar la fase regular:', ['Los lugares <b>1 y 2</b> de la tabla pasan <b>directamente a semifinales</b>.', 'Los equipos del <b>3.º al 8.º lugar</b> juegan <b>repechaje</b> para ganar los lugares que faltan en semifinales.']],
+    ['Premios de la temporada:', ['<b>1.er lugar</b>, <b>2.º lugar</b> y <b>3.er lugar</b>.', '<b>Mejor portero.</b>', '<b>Campeón goleador.</b>']],
   ]],
   ['Reglas de juego de la liga', [
     '<b>Prohibido barrerse.</b> Toda barrida es falta, aunque no haya contacto con el rival.',
@@ -52,12 +54,12 @@ const CAPITULOS = [
     '<b>Balón que pega en la malla alta de las porterías:</b> se reanuda con <b>saque de meta</b> o con <b>tiro de esquina con las manos</b>, según quién lo haya tocado por última vez.',
     '<b>Tiro libre:</b> no puede ser gol directo. Para que el gol valga, el balón debe tener al menos <b>2 toques</b> (también cuenta el toque involuntario de un jugador contrario).',
     'En todo tiro libre o saque, los rivales deben estar a mínimo 5 metros y el balón se pone en juego en 5 segundos.',
-    'El portero no puede tomar con las manos un pase con el pie de su propio compañero ni tardar más de 5 segundos con el balón en las manos.',
+    'El portero <b>sí puede recibir con las manos el pase de un compañero</b>, pero debe poner el balón en juego en <b>menos de 5 segundos</b>.',
   ]],
   ['Faltas acumuladas y shootout', [
     'Las faltas de cada equipo se anotan en la cédula. <b>En la falta número 6 se tira un shootout</b> contra el equipo que la cometió, y después <b>cada 3 faltas</b> (en la 9, la 12, la 15, etc.).',
     'Una <b>tarjeta amarilla cuenta como 2 faltas</b> para la acumulación.',
-    'En el shootout el balón se coloca en la marca de shootout; el tirador tiene hasta 5 segundos para anotar y solo él y el portero participan en la jugada.',
+    'En el shootout el balón se coloca en la marca de shootout y solo participan el tirador y el portero. <b>El tirador debe dar mínimo 3 toques al balón antes de tirar a gol.</b>',
     'Impedir un gol con la mano intencionalmente o cortar una oportunidad clara de gol se castiga con <b>penal y tarjeta amarilla</b>.',
   ]],
   ['Tarjetas', [
@@ -65,7 +67,7 @@ const CAPITULOS = [
     ['<b>Tarjeta amarilla ($30):</b> por conducta antideportiva, faltas reiteradas, retrasar el juego o no respetar la distancia. Equivale a 2 faltas acumuladas.', []],
     ['<b>Tarjeta roja ($50 y 1 partido de suspensión):</b> por juego brusco grave, conducta violenta, intento de agresión o lenguaje ofensivo. El jugador expulsado sale del partido y su equipo juega con uno menos.', []],
     ['Combinaciones:', ['<b>2 amarillas = roja</b> (expulsión).', '<b>Azul + amarilla = roja</b> (expulsión).']],
-    'Las multas de amarilla y roja deben estar pagadas para volver a jugar. La multa de azul se liquida en la mesa antes de entrar a jugar: <b>no se puede jugar sin antes liquidarla</b>.',
+    'Antes de poder jugar, el jugador debe <b>liquidar todas sus tarjetas pendientes</b> (azul, amarilla o roja). La mesa no lo deja entrar a la cancha hasta que estén pagadas.',
   ]],
   ['Puntuación y tabla', [
     ['Puntos por partido:', ['<b>Victoria: 3 puntos.</b>', '<b>Empate: se define en penales.</b> El ganador de los penales se lleva <b>2 puntos</b> y el perdedor <b>1 punto</b>.', '<b>Derrota: 0 puntos.</b>']],
@@ -74,15 +76,38 @@ const CAPITULOS = [
     'El partido ganado por default se registra 3-0 a favor del equipo presente.',
   ]],
   ['Cuotas', [
-    ['Cuotas de la temporada:', ['Inscripción por equipo: <b>$350</b>.', 'Fianza por equipo: <b>$200</b>.', 'Registro por jugador: <b>$50</b>.', 'Arbitraje: cuota por partido según el tabulador vigente de la liga.']],
-    'Los pagos se hacen con la tesorera y quedan registrados en la página de la liga.',
+    ['Cuotas de la temporada:', ['Inscripción por equipo: <b>$350</b> (aplica para las temporadas de 2027 en adelante).', 'Fianza por equipo: <b>$200</b>.', 'Registro por jugador: <b>$50</b>.', 'Arbitraje: cuota por partido según el tabulador vigente de la liga.']],
+    '<b>La fianza</b> es un fondo con el que la liga se asegura de cubrir los adeudos de cada equipo. Si al terminar el torneo el equipo no tiene adeudos, la fianza se le <b>regresa íntegra</b>.',
+    'Todos los pagos (registros, multas y tarjetas) se hacen directamente en la <b>mesa</b>, que se instala a media cancha, y quedan registrados en la página de la liga.',
+  ]],
+  ['La mesa (tercer árbitro)', [
+    'En cada partido hay una <b>mesa</b>, instalada a media cancha del lado de las bancas, atendida por integrantes de la mesa directiva. En la página se le conoce como <b>mesa</b> o <b>tercer árbitro</b>. Ayuda a los árbitros centrales, que tienen siempre la última palabra en lo que pasa en la cancha.',
+    ['Antes del partido, la mesa:', [
+      'Imprime la <b>cédula arbitral</b> desde la página; en ella salen solo los jugadores que pueden jugar.',
+      'Revisa la <b>credencial con QR</b> de cada jugador y que esté anotado en la cédula.',
+      'Cobra registros, multas y tarjetas pendientes. Nadie entra a la cancha con pagos pendientes de tarjetas.',
+      'Revisa uniformes, espinilleras y los 2 balones de cada equipo.',
+    ]],
+    ['Durante el partido, la mesa:', [
+      'Lleva el <b>tiempo oficial</b> y avisa con silbato el final de cada tiempo.',
+      'Anota en la cédula los <b>goles</b> (con el número del jugador), las <b>tarjetas</b> y las <b>faltas acumuladas</b> de cada equipo. La tarjeta amarilla se anota como 2 faltas.',
+      'Marca la <b>falta 6</b> y después cada 3 (9, 12, 15…) para el <b>shootout</b>, y avisa a los árbitros.',
+      'Controla que los <b>cambios</b> se hagan por la zona de su banca y que solo haya un jugador de 17 años en la cancha por equipo.',
+      'Avisa a los árbitros de conductas que no vieron (agresiones, insultos, porras) y vigila las bancas.',
+      'Anota la <b>tanda de penales</b> cuando el partido termina empatado.',
+    ]],
+    ['Después del partido, la mesa:', [
+      'Revisa que la cédula esté completa y firmada por los capitanes y el árbitro.',
+      '<b>Captura el resultado</b>, los goles, las tarjetas y los penales en la página. La página genera las multas y suspensiones automáticamente.',
+      'Anota en "Observaciones" cualquier incidente para que la mesa directiva aplique las sanciones de este reglamento.',
+    ]],
   ]],
 ];
 
 // Tabla de sanciones (art. de sanciones). Cada bloque: [título, [[conducta, multa]]].
 const SANCIONES = [
   ['Multas y tarjetas', [
-    ['No presentar balón en buenas condiciones (mínimo 2 balones por equipo). Se juega con el balón del equipo contrario.', '$30'],
+    ['No presentar balón en buenas condiciones (mínimo 2 balones por equipo). El dinero de la multa se le entrega al equipo contrario.', '$30'],
     ['Protestar airadamente las decisiones del árbitro (sin insultos).', 'Tarjeta azul $10'],
     ['Meterse con el público estando dentro o fuera de la cancha.', 'Llamada de atención o tarjeta'],
     ['Abandonar la cancha sin permiso del árbitro.', 'Se marca falta'],
@@ -147,7 +172,7 @@ export function vistaReglamento() {
     ${arts.map(a => { art++; const [txt, sub] = Array.isArray(a) ? a : [a, []]; return `<p class="reg-art"><b>Artículo ${art}.</b> ${txt}</p>${lista(sub)}`; }).join('')}</section>`).join('');
   art++;
   const tabla = `<section class="reg-cap reg-sanciones"><h2><span>Capítulo ${CAPITULOS.length + 1}</span>Sanciones</h2>
-    <p class="reg-art"><b>Artículo ${art}.</b> Los jugadores, capitanes, equipos y porras que falten a la disciplina o a las reglas de juego serán castigados con las siguientes sanciones. Las multas se pagan con la tesorera y, mientras no se paguen, el jugador no puede jugar.</p>
+    <p class="reg-art"><b>Artículo ${art}.</b> Los jugadores, capitanes, equipos y porras que falten a la disciplina o a las reglas de juego serán castigados con las siguientes sanciones. Las multas se pagan en la mesa y, mientras no se paguen, el jugador no puede jugar.</p>
     ${SANCIONES.map(([t, filas]) => `<table><thead><tr><th>${esc(t)}</th><th>Sanción</th></tr></thead><tbody>
       ${filas.map(([c, m]) => `<tr><td>${esc(c)}</td><td class="reg-multa">${esc(m)}</td></tr>`).join('')}</tbody></table>`).join('')}
     <p class="reg-art"><b>Artículo ${art + 1}.</b> Cuando una persona tenga dos o más cargos (por ejemplo, jugador y capitán), se le aplicarán las sanciones de cada cargo y pueden sumarse.</p></section>`;
