@@ -56,6 +56,8 @@ create table if not exists partidos (
   visita_id uuid not null references equipos(id) on delete cascade,
   goles_local int,
   goles_visita int,
+  penales_local int,   -- tanda de penales si empataron (migracion-010)
+  penales_visita int,
   estado text not null default 'programado'
     check (estado in ('programado','jugado','suspendido')),
   notas text,

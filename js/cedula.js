@@ -97,8 +97,11 @@ export function vistaCedula(id) {
       ${bloqueEquipo(eL, pl.si, filas)}
       <div class="ced-centro"><b>MARCADOR FINAL</b>
         <div class="ced-marcador"><span></span><i></i><span></span></div>
+        <b style="font-size:9pt">PENALES (SI EMPATAN)</b>
+        <div class="ced-marcador ced-pen"><span></span><i></i><span></span></div>
         <img src="${liga.logo}" alt="">
         <div class="ced-regla">${balon} Shootout en la falta 6 y después cada 3 (9, 12, 15…)</div>
+        <div class="ced-regla">Empate: se tiran penales. Ganador 2 pts, perdedor 1 pt</div>
         <div class="ced-regla"><span class="ced-17">17</span> Jugador de 17 años: solo uno en la cancha por equipo</div>
       </div>
       ${bloqueEquipo(eV, pv.si, filas)}
