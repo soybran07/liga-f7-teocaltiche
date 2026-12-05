@@ -1,6 +1,7 @@
 import { db, nuevoToken, iniciar, insertar, actualizar, actualizarVarios, borrar, entrar, salir, exportarJSON, importarJSON, reiniciarDemo, guardarPrivado, tokenDe, sincronizar, usuarios } from './db.js';
 import { vistaPerfil, vistaCredenciales, estadoPagos, suspensionActiva, folioTxt, es17 } from './credenciales.js';
 import { vistaCedula, puedeJugar } from './cedula.js';
+import { vistaReglamento } from './reglamento.js';
 import { unirGrupos, calendarizar, enfrentamientos, acomodarEnJornadas, equilibrarLocalia } from './roundrobin.js';
 const claveP = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 import { tablaPosiciones, tablaGoleo, tablaDisciplina, jornadaEnCurso, ganadorPenales, idaVuelta, etiquetaJornada, PTS_PENALES } from './stats.js';
@@ -127,6 +128,7 @@ function ruta() {
   if (h.startsWith('#/credenciales/')) return 'credenciales';
   if (h.startsWith('#/cedula/')) return 'cedula';
   if (h.startsWith('#/registro/')) return 'registro';
+  if (h.startsWith('#/reglamento')) return 'reglamento';
   if (h.startsWith('#/varonil')) return 'varonil';
   if (h.startsWith('#/femenil')) return 'femenil';
   return 'inicio';
@@ -146,6 +148,7 @@ function render() {
     aviso.hidden = false;
     aviso.textContent = 'Modo demo: los datos se guardan solo en este navegador. Conecta Supabase (ver LEEME) para guardarlos en la nube y publicarlos.';
   } else aviso.hidden = true;
+  if (r === 'reglamento') { $app.innerHTML = vistaReglamento(); return; }
   if (r === 'registro') { $app.innerHTML = vistaRegistro(decodeURIComponent(location.hash.slice('#/registro/'.length))); return; }
   if (r === 'perfil') { $app.innerHTML = vistaPerfil(decodeURIComponent(location.hash.slice(4))); return; }
   if (r === 'cedula') { $app.innerHTML = esStaff() ? vistaCedula(location.hash.slice('#/cedula/'.length)) : vistaAdmin(); return; }
