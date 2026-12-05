@@ -64,15 +64,16 @@ function bloqueEquipo(e, pl, filas) {
   filas = lista.length + EXTRA; // cada equipo con sus propios renglones
   for (let i = 0; i < filas; i++) {
     const x = lista[i];
-    const debe = x?.avisos.length ? ` <span class="ced-debe">DEBE ${esc(x.avisos.map(a => a.replace(/^debe /, '')).join(', ').toUpperCase())}</span>` : '';
-    rows.push(`<tr><td class="ced-n">${x ? (x.j.numero ?? '') : ''}</td><td class="ced-nom">${x ? `<div class="ced-nomfila"><span>${esc(x.j.nombre)}</span>${es17(x.j) ? '<span class="ced-17">17</span>' : ''}${debe}</div>` : ''}</td><td></td><td></td></tr>`);
+    rows.push(`<tr><td class="ced-n">${x ? (x.j.numero ?? '') : ''}</td><td class="ced-nom">${x ? `<div class="ced-nomfila"><span>${esc(x.j.nombre)}</span>${es17(x.j) ? '<span class="ced-17">17</span>' : ''}</div>` : ''}</td><td></td><td></td></tr>`);
   }
+  const conAdeudo = lista.filter(x => x.avisos.length);
+  const liquidar = conAdeudo.length ? `<div class="ced-nojuegan"><b>NO PUEDEN JUGAR SIN ANTES LIQUIDARLA:</b> ${conAdeudo.map(x => `${esc(x.j.nombre)} <i>(${esc(x.avisos.join(', '))})</i>`).join('; ')}</div>` : '';
   const fuera = pl.no.length ? `<div class="ced-nojuegan"><b>NO PUEDEN JUGAR:</b> ${pl.no.map(n => `${esc(n.j.nombre)} <i>(${esc(n.motivos.join(', '))})</i>`).join('; ')}</div>` : '';
   return `<div class="ced-eq">
     <div class="ced-eqcab"><div class="ced-linea"><b>EQUIPO:</b><span class="ced-valor">${esc(e?.nombre)}</span></div>
       <div class="ced-faltas"><b>FALTAS:</b><div class="ced-casillas">${casillasFaltas()}</div></div></div>
     <table class="ced-tabla"><thead><tr><th class="ced-n">#</th><th>NOMBRE JUGADOR</th><th>GOLES</th><th>FALTAS</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    ${fuera}
+    ${liquidar}${fuera}
     <div class="ced-firma"><b>FIRMA DEL CAPITÁN</b></div></div>`;
 }
 
@@ -85,7 +86,7 @@ export function vistaCedula(id) {
   // La tabla se adapta a los jugadores que sí pueden jugar (activos y con registro pagado) + 2 renglones en blanco.
   // La altura del renglón se ajusta para que todo quepa en una hoja carta.
   const filas = Math.max(pl.si.length, pv.si.length, 1) + EXTRA;
-  const lineasNo = x => Math.ceil(x.no.reduce((a, n) => a + n.j.nombre.length + n.motivos.join(', ').length + 5, 0) / 70);
+  const lineasNo = x => Math.ceil([...x.no, ...x.si.filter(y => y.avisos.length).map(y => ({ ...y, motivos: y.avisos }))].reduce((a, n) => a + n.j.nombre.length + n.motivos.join(', ').length + 5, 0) / 70);
   const espacio = 96 - 4.5 * Math.max(lineasNo(pl), lineasNo(pv));
   const alto = Math.min(7.2, Math.max(4.2, espacio / filas)).toFixed(2);
   const { liga } = contexto({ equipo_id: p.local_id });
@@ -93,7 +94,7 @@ export function vistaCedula(id) {
   const listaNo = (e, x) => x.no.length ? `<div><b>${esc(e?.nombre)}</b>: ${x.no.map(n => `${esc(n.j.nombre)} <span class="muted">(${n.motivos.join(', ')})</span>`).join('; ')}</div>` : '';
   const avisos = [...pl.si, ...pv.si].filter(x => x.avisos.length);
   return `<div class="no-print card"><div class="fila entre"><div><h1 style="margin:0">Cédula arbitral</h1>
-      <p class="muted" style="margin:4px 0 0">Imprime en hoja carta <b>horizontal</b>, a escala 100%. En la tabla salen los que pueden jugar (con registro pagado); los que deben salen marcados o en "No pueden jugar".</p></div>
+      <p class="muted" style="margin:4px 0 0">Imprime en hoja carta <b>horizontal</b>, a escala 100%. En la tabla salen los que pueden jugar (con registro pagado); abajo de cada tabla salen los que deben multa azul ("sin antes liquidarla") y los que no pueden jugar.</p></div>
       <div class="fila"><a class="btn sec" href="#/admin">← Volver</a><button class="btn" data-act="imprimir">Imprimir cédula</button></div></div>
     ${pl.no.length || pv.no.length ? `<div class="ced-fuera"><b>No pueden jugar (salen abajo de su tabla en la cédula):</b>${listaNo(eL, pl)}${listaNo(eV, pv)}</div>` : '<p class="muted">Todos los jugadores de los dos equipos pueden jugar.</p>'}
     ${avisos.length ? `<p class="muted" style="font-size:13px">Sí juegan, pero tienen pendiente: ${avisos.map(x => `${esc(x.j.nombre)} (${x.avisos.join(', ')})`).join('; ')}.</p>` : ''}</div>
