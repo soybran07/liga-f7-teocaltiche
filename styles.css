@@ -542,3 +542,12 @@ table.pend td:last-child { text-align: right; }
 .reg-pie { margin-top: 22px; padding-top: 10px; border-top: 1px solid #ccc; font-size: 12.5px; color: #444; text-align: center; }
 @media (max-width: 640px) { .reg-hoja { padding: 18px 14px; font-size: 14px; } .reg-cab { grid-template-columns: 56px 1fr 56px; } .reg-cab img { width: 56px; height: 56px; } .reg-cab h1 { font-size: 24px; } .reg-sanciones th:last-child { width: 110px; } .reg-multa { white-space: normal; } }
 @media print { .reg-hoja { box-shadow: none; border-radius: 0; padding: 0; max-width: none; font-size: 11.5pt; } .reg-sanciones th, .reg-sanciones tr:nth-child(even) td { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .reg-sanciones table, .reg-art { break-inside: avoid; } .reg-cap h2 { break-after: avoid; } }
+.reg-promo { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.reg-promo-qr { width: 120px; height: 120px; background: #fff; padding: 8px; border-radius: 12px; flex: none; }
+.reg-promo-qr svg { width: 100%; height: 100%; display: block; }
+.reg-promo > div:last-child { flex: 1; min-width: 220px; }
+.reg-promo h2 { margin: 0 0 6px; }
+.ced-qrreg { display: flex; align-items: center; gap: 2mm; font-size: 7pt; text-align: left; color: #000; }
+.ced-qrreg svg { width: 16mm; height: 16mm; display: block; }
+.topnav a.nav-reg { border-color: transparent; opacity: .85; }
+.topnav a.nav-reg:hover, .topnav a.nav-reg.activo { background: rgba(255,255,255,.15); opacity: 1; }

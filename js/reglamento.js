@@ -4,6 +4,15 @@
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Dirección pública del reglamento y su QR (para la portada, la cédula y lo que se imprima).
+export const urlReglamento = () => `${location.origin}${location.pathname}#/reglamento`;
+export function qrReglamento() {
+  if (!window.qrcode) return '';
+  const q = window.qrcode(0, 'M');
+  q.addData(urlReglamento()); q.make();
+  return q.createSvgTag({ cellSize: 2, margin: 0, scalable: true });
+}
+
 export const VERSION_REGLAMENTO = 'Temporada 2026-2027 · Versión diciembre 2026';
 
 // Capítulos: [título, [artículos]]. Un artículo es texto o [texto, [incisos]].

@@ -1,7 +1,7 @@
 import { db, nuevoToken, iniciar, insertar, actualizar, actualizarVarios, borrar, entrar, salir, exportarJSON, importarJSON, reiniciarDemo, guardarPrivado, tokenDe, sincronizar, usuarios } from './db.js';
 import { vistaPerfil, vistaCredenciales, estadoPagos, suspensionActiva, folioTxt, es17 } from './credenciales.js';
 import { vistaCedula, puedeJugar } from './cedula.js';
-import { vistaReglamento } from './reglamento.js';
+import { vistaReglamento, qrReglamento } from './reglamento.js';
 import { unirGrupos, calendarizar, enfrentamientos, acomodarEnJornadas, equilibrarLocalia } from './roundrobin.js';
 const claveP = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 import { tablaPosiciones, tablaGoleo, tablaDisciplina, jornadaEnCurso, ganadorPenales, idaVuelta, etiquetaJornada, PTS_PENALES } from './stats.js';
@@ -218,6 +218,12 @@ function vistaInicio() {
         <div><span class="ico">⏱️</span><b>Partidos</b><span>Dos tiempos de 25 minutos<br>7 por lado (6 + portero)</span></div>
         <div><span class="ico">🛡️</span><b>Requisitos</b><span>Espinilleras desde el primer partido<br>Uniforme desde la jornada 5</span></div>
       </div>
+    </section>
+    <section class="card reg-promo">
+      <div class="reg-promo-qr">${qrReglamento()}</div>
+      <div><h2>Reglamento oficial de la liga</h2>
+        <p>Reglas de juego, tarjetas, puntuación, liguilla, cuotas y la tabla completa de sanciones. Escanea el QR o ábrelo aquí.</p>
+        <a class="btn" href="#/reglamento">📖 Leer el reglamento</a></div>
     </section>`;
 }
 

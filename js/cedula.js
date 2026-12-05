@@ -3,6 +3,7 @@
 // Una multa de tarjeta azul pendiente NO impide jugar.
 import { db } from './db.js';
 import { contexto, estadoPagos, suspensionActiva, es17 } from './credenciales.js';
+import { qrReglamento } from './reglamento.js';
 
 const D = () => db.data;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -116,6 +117,7 @@ export function vistaCedula(id) {
         <div class="ced-regla">${balon} Shootout en la falta 6 y después cada 3 (9, 12, 15…)</div>
         <div class="ced-regla">Empate: se tiran penales. Ganador 2 pts, perdedor 1 pt</div>
         <div class="ced-regla"><span class="ced-17">17</span> Jugador de 17 años: solo uno en la cancha por equipo</div>
+        <div class="ced-qrreg">${qrReglamento()}<span>Reglamento de la liga<br><b>myligateocal.com</b></span></div>
       </div>
       ${bloqueEquipo(eV, pv, filas)}
     </div>
