@@ -30,10 +30,10 @@ const CAPITULOS = [
   ]],
   ['Equipos, jugadores y registro', [
     'Cada equipo juega con <b>7 jugadores</b>, uno de ellos portero. <b>Para empezar el partido se necesitan mínimo 5 jugadores.</b> Si durante el juego un equipo se queda con 4 o menos (por expulsiones o lesiones), el árbitro da por terminado el partido.',
-    'Los cambios son <b>ilimitados</b> y se pueden hacer con el balón en juego, <b>exclusivamente por la puerta de su banca</b>: primero sale el jugador y después entra el que lo sustituye. Un jugador que salió puede volver a entrar.',
+    'Los cambios son <b>ilimitados</b> y se pueden hacer con el balón en juego, <b>sin necesidad de avisar al árbitro</b>, <b>exclusivamente por la puerta de su banca</b>: primero sale el jugador y después entra el que lo sustituye. Un jugador que salió puede volver a entrar.',
     'Cualquier entrada o salida de la cancha durante el juego (cambios, lesiones o cualquier otra situación) debe hacerse <b>únicamente por la puerta de la banca de su equipo</b>. El jugador que se brinque o salte para entrar o salir provoca <b>falta acumulativa inmediata</b>.',
     'El jugador que sale de cambio debe quedarse en la banca de su equipo. <b>Si abandona la banca y se va a las gradas mientras el balón está en juego, ya no puede regresar a la cancha</b> en ese partido y se marca <b>1 falta acumulativa</b> a su equipo.',
-    'Cualquier jugador puede cambiar de lugar con el portero avisando antes al árbitro y con el juego detenido.',
+    '<b>La única excepción es el portero:</b> para cambiar al portero, o para que un jugador cambie de lugar con él, <b>se debe avisar al árbitro y el juego se detiene</b> hasta que se haga el cambio.',
     ['Para jugar, cada jugador debe:', [
       'Estar dado de alta por su capitán en la página de la liga (con CURP y fecha de nacimiento) y aprobado por la mesa directiva.',
       'Tener pagado su <b>registro</b> y presentar su <b>credencial con QR</b>.',
@@ -94,12 +94,12 @@ const CAPITULOS = [
       'Se repite si un jugador lo toca antes de que pegue en el suelo.',
       'Si un balón a tierra entra directo a la portería contraria, es saque de meta; si entra directo a la propia, es tiro de esquina para el rival.',
     ]],
-    '<b>Balón dentro y fuera:</b> el balón está fuera cuando cruza completamente la línea de banda o de meta, por el suelo o por el aire, o cuando el árbitro detiene el juego. Si rebota en el poste, en el travesaño o en el árbitro y se queda en la cancha, sigue en juego. Lo que pasa cuando pega en el domo o en las mallas está en el capítulo de reglas de juego de la liga.',
+    '<b>Balón dentro y fuera:</b> el balón está fuera cuando cruza completamente la línea de banda o de meta, por el suelo o por el aire, o cuando el árbitro detiene el juego. Si rebota en las orillas de la portería, en la pared o en el árbitro y se queda en la cancha, sigue en juego. Lo que pasa cuando pega en el domo o en las mallas está en el capítulo de reglas de juego de la liga.',
   ]],
   ['El gol', [
-    'Es <b>gol</b> cuando el balón cruza completamente la línea de meta, entre los postes y por debajo del travesaño, siempre que el equipo que anota no haya cometido una infracción.',
+    'Nuestras porterías <b>no tienen postes ni travesaño: son un hueco en la pared</b> de cada lado de la cancha. Es <b>gol</b> cuando el balón cruza completamente la línea de meta <b>dentro del hueco de la portería</b> (entre sus paredes laterales y por debajo de su orilla de arriba), siempre que el equipo que anota no haya cometido una infracción. Las orillas de la pared que forman la portería cuentan como postes y travesaño.',
     'Gana el partido el equipo que meta más goles. Si empatan, se define en penales (ver capítulo de puntuación).',
-    ['<b>Sí vale el gol directo</b> de:', ['Saque inicial.', 'Tiro penal y shootout.']],
+    ['<b>Sí vale el gol directo</b> de:', ['Saque inicial.', 'Tiro penal.', 'Shootout (después de los 3 toques obligatorios).']],
     ['<b>No vale el gol:</b>', [
       'Directo de un tiro libre sin un segundo toque (ver reglas de juego de la liga).',
       'Directo de un saque de banda o de un saque de meta.',
@@ -128,7 +128,7 @@ const CAPITULOS = [
     ['<b>Amonestación (tarjeta amarilla)</b> al jugador que:', [
       'Tenga conducta antideportiva (simular una falta, burlarse, provocar).', 'Infrinja las reglas una y otra vez.', 'Retrase la reanudación del juego.',
       'No respete la distancia en un tiro libre, saque de banda o tiro de esquina.', 'Impida con la mano un gol o corte una oportunidad clara de gol (además se marca penal).',
-      'Entre o vuelva a la cancha sin permiso del árbitro.',
+      'Entre o salga de la cancha por un lugar que no sea la puerta de su banca, o cambie al portero sin avisar al árbitro.',
     ]],
     'La protesta o desaprobación de las decisiones del árbitro sin insultos se castiga con <b>tarjeta azul</b> (ver capítulo de tarjetas).',
     ['<b>Expulsión (tarjeta roja)</b> al jugador que:', [
@@ -145,7 +145,7 @@ const CAPITULOS = [
     'Si un tiro libre entra directo en la propia portería, es tiro de esquina para el rival.',
     ['<b>Tiro penal:</b>', [
       'El balón se coloca en el <b>punto penal</b>. El tirador debe estar identificado y patear el balón hacia adelante; no puede volver a tocarlo hasta que lo toque otro jugador.',
-      'El portero se queda sobre su línea de meta, entre los postes y frente al tirador, hasta que el balón sea pateado.',
+      'El portero se queda sobre su línea de meta, dentro de la portería y frente al tirador, hasta que el balón sea pateado.',
       'Los demás jugadores se quedan dentro de la cancha, fuera del área y a mínimo 6 metros del punto penal.',
       'Si se cobra al final de un tiempo, el tiempo se alarga solo para ejecutarlo.',
       'Si se adelanta el portero o un defensor y no es gol, se repite; si es gol, vale. Si se adelanta un compañero del tirador y es gol, se repite; si no es gol, tiro libre para el equipo defensor. Si se adelantan jugadores de los dos equipos, se repite.',
@@ -158,8 +158,8 @@ const CAPITULOS = [
     'Impedir un gol con la mano intencionalmente o cortar una oportunidad clara de gol con la mano se castiga con <b>penal y tarjeta amarilla</b>.',
     ['<b>Cómo se tira el shootout:</b>', [
       'El balón se coloca en la <b>marca de shootout</b>. El tirador debe estar identificado y mover el balón con el pie.',
-      '<b>El tirador debe dar mínimo 3 toques al balón antes de tirar a gol</b> y tiene un máximo de <b>7 segundos</b> para ejecutarlo.',
-      'El portero empieza con un pie sobre su línea de meta, entre los postes, y puede salir a la señal del árbitro.',
+      '<b>El tirador debe dar mínimo 3 toques al balón antes de tirar a gol</b> y tiene un máximo de <b>7 segundos</b> para ejecutarlo. <b>Después de los 3 toques, el gol directo sí vale.</b>',
+      'El portero empieza con un pie sobre su línea de meta, dentro de la portería, y puede salir a la señal del árbitro.',
       'Solo participan el tirador y el portero. Los demás jugadores se quedan detrás de la media cancha y no pueden intervenir hasta que termine el shootout.',
       'El árbitro no da la señal hasta que todos estén en su lugar.',
     ]],
@@ -203,7 +203,7 @@ const CAPITULOS = [
       'El árbitro elige la portería y hace un volado; el equipo que gana decide quién tira primero. Los tiros son alternados.',
       'Pueden tirar todos los jugadores del equipo, incluyendo los de la banca, menos los expulsados. Cada tiro lo cobra un jugador diferente hasta que hayan tirado todos.',
       'Si al terminar el partido un equipo tiene más jugadores que el otro, debe igualar su número antes de la tanda.',
-      'Cualquier jugador puede cambiar de lugar con el portero durante la tanda.',
+      '<b>El portero que estaba en la cancha al pitido final se queda en la portería durante toda la tanda</b>; no se puede cambiar por otro jugador.',
       'Solo los jugadores que van a tirar y los árbitros pueden estar en la cancha; todos, menos el tirador y los porteros, se quedan detrás de la media cancha.',
       'Si después de 5 tiros por equipo sigue el empate, se sigue tirando de uno en uno (muerte súbita) hasta que haya ganador. Si antes de terminar los 5 tiros un equipo ya no puede alcanzar al otro, la tanda termina.',
       'La mesa anota cada penal en la cédula y lo captura en la página.',
@@ -254,7 +254,7 @@ const SANCIONES = [
     ['No presentar balón en buenas condiciones (mínimo 2 balones por equipo). El dinero de la multa se le entrega al equipo contrario.', '$30'],
     ['Protestar airadamente las decisiones del árbitro (sin insultos).', 'Tarjeta azul $10'],
     ['Meterse con el público estando dentro o fuera de la cancha.', 'Llamada de atención o tarjeta'],
-    ['Abandonar la cancha sin permiso del árbitro.', 'Se marca falta'],
+    ['Abandonar la cancha por un lugar que no sea la puerta de su banca.', 'Se marca falta'],
     ['Entrar o salir de la cancha brincando o saltando en lugar de usar la puerta de su banca.', 'Falta acumulativa'],
     ['Dejar la banca e irse a las gradas con el balón en juego después de salir de cambio. Ya no regresa a la cancha.', 'Falta acumulativa'],
     ['Quitarse la playera para burlarse o para celebrar.', 'Falta acumulativa'],
