@@ -54,6 +54,23 @@ function marcadorHTML(p) {
   return `${p.goles_local} – ${p.goles_visita}${ganadorPenales(p) ? `<small class="pen">pen. ${p.penales_local}-${p.penales_visita}</small>` : ''}`;
 }
 const chipIV = txt => txt ? `<span class="chip-iv ${txt.startsWith('Vuelta') || txt.startsWith('VUELTA') ? 'vuelta' : 'ida'}">${esc(txt)}</span>` : '';
+// Títulos grandes "IDA" / "VUELTA": pinta cada jornada con render(j, lista) y antepone un título
+// cada vez que cambia la etiqueta (con el rango de jornadas de ese tramo).
+function conTitulosIV(entradas, iv, render) {
+  const et = entradas.map(([j, l]) => etiquetaJornada(l, iv));
+  let html = '';
+  entradas.forEach(([j, l], i) => {
+    if (i === 0 || et[i] !== et[i - 1]) {
+      let k = i; while (k + 1 < entradas.length && et[k + 1] === et[i]) k++;
+      const desde = entradas[i][0], hasta = entradas[k][0];
+      const cls = et[i] === 'VUELTA' ? 'vuelta' : et[i] === 'IDA' ? 'ida' : 'mixta';
+      html += `<div class="titulo-iv ${cls}"><span>${esc(et[i])}</span><small>${desde === hasta ? `Jornada ${desde}` : `Jornadas ${desde} a ${hasta}`}</small></div>`;
+    }
+    html += render(j, l);
+  });
+  return html;
+}
+
 // Penales: '' o número >= 0. Devuelve [pl, pv] o [null, null]; lanza error si no tiene sentido.
 function leerPenales(gl, gv, a, b) {
   const pl = numONull(a), pv = numONull(b);
@@ -234,13 +251,13 @@ function pubCalendario(t) {
   const iv = idaVuelta(ps);
   const porJ = new Map();
   ps.forEach(p => { if (!porJ.has(p.jornada)) porJ.set(p.jornada, []); porJ.get(p.jornada).push(p); });
-  return [...porJ.entries()].map(([j, lista]) => {
+  return conTitulosIV([...porJ.entries()], iv, (j, lista) => {
     const juegan = new Set(lista.flatMap(p => [p.local_id, p.visita_id]));
     const descansan = [...eq.values()].filter(e => !juegan.has(e.id)).map(e => e.nombre);
     return `<div class="card"><div class="fila entre"><h3 style="margin:0">Jornada ${j} ${chipIV(etiquetaJornada(lista, iv))}</h3>
       ${descansan.length ? `<span class="muted" style="font-size:13px">Descansa: ${descansan.map(esc).join(', ')}</span>` : ''}</div>
       ${lista.map(p => filaPartido(p, eq)).join('')}</div>`;
-  }).join('') + cardAms;
+  }) + cardAms;
 }
 
 function tablaHTML(filas) {
@@ -704,7 +721,7 @@ function admGenerar(t) {
       <div class="fila entre"><h2 style="margin:0">Borradores: ${porJ.size} jornadas, ${borradores.length} partidos</h2>
         <div class="fila"><button class="btn" data-act="publicar-todo">Publicar todas</button><button class="btn peligro" data-act="borrar-borradores">Borrar borradores</button></div></div>
       <p class="muted">Nadie más las ve hasta que las publiques. Revisa y corrige fechas y horarios; con ⇄ cambias quién es local. Cada jornada y cada partido dice si es de <b>IDA</b> (primera vez que se enfrentan) o de <b>VUELTA</b> (ya se enfrentaron antes).</p>
-      ${[...porJ.entries()].map(([j, l]) => `<div class="card" style="margin:10px 0"><div class="fila entre"><h3 style="margin:0">Jornada ${j} ${chipIV(etiquetaJornada(l, iv))}</h3>
+      ${conTitulosIV([...porJ.entries()].sort((a, b) => a[0] - b[0]), iv, (j, l) => `<div class="card" style="margin:10px 0"><div class="fila entre"><h3 style="margin:0">Jornada ${j} ${chipIV(etiquetaJornada(l, iv))}</h3>
           <button class="btn chico" data-act="publicar-jornada" data-j="${j}">Publicar jornada ${j}</button></div>
         <div class="tabla-wrap"><table><tbody>${l.map(p => `<tr>
           <td class="izq">${esc(eq.get(p.local_id)?.nombre)}</td><td><button class="btn sec chico" data-act="b-invertir" data-id="${p.id}" title="Cambiar localía">⇄</button></td>
@@ -712,7 +729,7 @@ function admGenerar(t) {
           <td>${chipIV(iv.get(p.id))}</td>
           <td><input type="date" value="${esc(p.fecha || '')}" data-cambio="b-fecha" data-id="${p.id}"></td>
           <td><input type="time" value="${esc(p.hora || '')}" data-cambio="b-hora" data-id="${p.id}"></td>
-          <td><button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">x</button></td></tr>`).join('')}</tbody></table></div></div>`).join('')}
+          <td><button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">x</button></td></tr>`).join('')}</tbody></table></div></div>`)}
     </div>` : '';
   return botonFlyers() + panelFlyers(t) + `<div class="card"><h2 style="margin-top:0">Generar jornadas que faltan</h2>
     <p class="muted">${eqs.length} equipos · ${publicados.length} partidos publicados hasta la jornada ${Math.max(0, ...publicados.map(p => p.jornada))}.

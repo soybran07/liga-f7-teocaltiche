@@ -506,3 +506,11 @@ table.pend td:last-child { text-align: right; }
 @media screen and (max-width: 860px) { .registro-cred .hoja-pag { zoom: .8; } }
 @media screen and (max-width: 680px) { .registro-cred .hoja-pag { zoom: .55; } }
 @media screen and (max-width: 460px) { .registro-cred .hoja-pag { zoom: .42; } }
+
+/* Títulos grandes de IDA / VUELTA en el calendario y los borradores */
+.titulo-iv { display: flex; align-items: baseline; justify-content: center; gap: 14px; margin: 26px 0 12px; padding: 14px 18px; border-radius: 18px; text-align: center; }
+.titulo-iv span { font-size: clamp(30px, 6vw, 46px); font-weight: 900; letter-spacing: .12em; line-height: 1; }
+.titulo-iv small { font-size: 14px; font-weight: 700; opacity: .85; }
+.titulo-iv.ida { background: rgba(46,158,87,.28); border: 2px solid rgba(143,227,173,.6); color: #c9f5d8; }
+.titulo-iv.vuelta { background: rgba(245,197,24,.2); border: 2px solid rgba(255,215,106,.7); color: #ffe39a; }
+.titulo-iv.mixta { background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.4); color: #fff; }
