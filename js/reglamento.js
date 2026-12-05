@@ -43,7 +43,7 @@ const CAPITULOS = [
     'El partido se juega en <b>dos tiempos de 25 minutos</b> con un descanso de hasta 5 minutos. Al medio tiempo los equipos cambian de lado.',
     'La tolerancia para presentarse es de <b>10 minutos</b> después de la hora programada. Si un equipo no completa 5 jugadores a tiempo, pierde el partido por default.',
     'Los partidos del torneo se sortean a <b>ida y vuelta</b>: cada equipo se enfrenta <b>dos veces</b> con cada rival.',
-    ['Al terminar la fase regular:', ['Los lugares <b>1 y 2</b> de la tabla pasan <b>directamente a semifinales</b>.', 'Los equipos del <b>3.º al 8.º lugar</b> juegan <b>repechaje</b> para ganar los lugares que faltan en semifinales.']],
+    ['Al terminar la fase regular:', ['Los lugares <b>1 y 2</b> de la tabla pasan <b>directamente a semifinales</b>.', 'Los equipos del <b>3.º al 8.º lugar</b> juegan <b>repechaje</b>: <b>3.º vs 8.º</b>, <b>4.º vs 7.º</b> y <b>5.º vs 6.º</b>.', 'De los 3 ganadores del repechaje, el que haya quedado <b>más arriba en la tabla</b> pasa a semifinales y juega contra el <b>1.er lugar</b>.', 'Los otros 2 ganadores juegan entre sí, y el ganador pasa a semifinales contra el <b>2.º lugar</b>.', 'Los ganadores de las semifinales juegan la <b>final</b>.', 'En la liguilla, si un partido termina empatado, el ganador se define en penales.']],
     ['Premios de la temporada:', ['<b>1.er lugar</b>, <b>2.º lugar</b> y <b>3.er lugar</b>.', '<b>Mejor portero.</b>', '<b>Campeón goleador.</b>']],
   ]],
   ['Reglas de juego de la liga', [
