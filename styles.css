@@ -519,3 +519,35 @@ table.pend td:last-child { text-align: right; }
 .titulo-iv.ida { background: rgba(46,158,87,.28); border: 2px solid rgba(143,227,173,.6); color: #c9f5d8; }
 .titulo-iv.vuelta { background: rgba(245,197,24,.2); border: 2px solid rgba(255,215,106,.7); color: #ffe39a; }
 .titulo-iv.mixta { background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.4); color: #fff; }
+
+/* ---------- Reglamento (#/reglamento) ---------- */
+.reg-hoja { max-width: 860px; margin: 0 auto 30px; background: #fff; color: #111; border-radius: 14px; padding: 28px 34px; box-shadow: 0 10px 40px rgba(0,0,0,.35); font-size: 15px; line-height: 1.5; }
+.reg-hoja * { color: inherit; }
+.reg-cab { display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; gap: 14px; text-align: center; border-bottom: 3px solid #019859; padding-bottom: 14px; margin-bottom: 8px; }
+.reg-cab img { width: 90px; height: 90px; object-fit: contain; }
+.reg-cab h1 { font-family: var(--titulo); font-size: 34px; margin: 0; letter-spacing: .5px; text-transform: uppercase; color: #0b3d24; line-height: 1.05; }
+.reg-cab p { margin: 4px 0 0; font-weight: 700; }
+.reg-cab small { color: #555; }
+.reg-cap h2 { font-family: var(--titulo); font-size: 21px; margin: 22px 0 8px; text-transform: uppercase; color: #0b3d24; border-left: 6px solid #a769d0; padding-left: 10px; }
+.reg-cap h2 span { display: block; font-family: inherit; font-size: 12px; letter-spacing: .12em; color: #019859; }
+.reg-art { margin: 6px 0; }
+.reg-hoja ul { margin: 2px 0 8px 22px; padding: 0; }
+.reg-hoja li { margin: 2px 0; }
+.reg-sanciones table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13.5px; }
+.reg-sanciones th { background: #0b3d24; color: #fff; text-align: left; padding: 6px 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.reg-sanciones th:last-child { width: 170px; }
+.reg-sanciones td { text-align: left; border-bottom: 1px solid #ddd; padding: 5px 8px; vertical-align: top; color: #111; background: #fff; }
+.reg-sanciones tr:nth-child(even) td { background: #f3f8f5; }
+.reg-multa { font-weight: 800; white-space: nowrap; color: #b00 !important; }
+.reg-pie { margin-top: 22px; padding-top: 10px; border-top: 1px solid #ccc; font-size: 12.5px; color: #444; text-align: center; }
+@media (max-width: 640px) { .reg-hoja { padding: 18px 14px; font-size: 14px; } .reg-cab { grid-template-columns: 56px 1fr 56px; } .reg-cab img { width: 56px; height: 56px; } .reg-cab h1 { font-size: 24px; } .reg-sanciones th:last-child { width: 110px; } .reg-multa { white-space: normal; } }
+@media print { .reg-hoja { box-shadow: none; border-radius: 0; padding: 0; max-width: none; font-size: 11.5pt; } .reg-sanciones th, .reg-sanciones tr:nth-child(even) td { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .reg-sanciones table, .reg-art { break-inside: avoid; } .reg-cap h2 { break-after: avoid; } }
+.reg-promo { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.reg-promo-qr { width: 120px; height: 120px; background: #fff; padding: 8px; border-radius: 12px; flex: none; }
+.reg-promo-qr svg { width: 100%; height: 100%; display: block; }
+.reg-promo > div:last-child { flex: 1; min-width: 220px; }
+.reg-promo h2 { margin: 0 0 6px; }
+.ced-qrreg { display: flex; align-items: center; gap: 2mm; font-size: 7pt; text-align: left; color: #000; }
+.ced-qrreg svg { width: 16mm; height: 16mm; display: block; }
+.topnav a.nav-reg { border-color: transparent; opacity: .85; }
+.topnav a.nav-reg:hover, .topnav a.nav-reg.activo { background: rgba(255,255,255,.15); opacity: 1; }
