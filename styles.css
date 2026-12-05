@@ -379,13 +379,19 @@ a { color: var(--verde); }
 .ced-falta.shoot { border-width: 1.5px; background: #f0f0f0; }
 .ced-falta i { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); line-height: 0; }
 .ced-tabla { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.ced-tabla th, .ced-tabla td { border: 1px solid #000; padding: 0 1.5mm; height: 7.2mm; color: #000; background: #fff; text-align: center; font-size: 9.5pt; }
+.ced-tabla th, .ced-tabla td { border: 1px solid #000; padding: 0 1.5mm; height: var(--ced-fila, 7.2mm); color: #000; background: #fff; text-align: center; font-size: 9.5pt; }
 .ced-tabla th { font-size: 8.5pt; height: 6mm; font-weight: 800; }
 .ced-tabla th:nth-child(2), .ced-tabla td.ced-nom { text-align: left; }
 .ced-tabla .ced-n { width: 7mm; font-weight: 800; }
 .ced-tabla th:nth-child(3), .ced-tabla th:nth-child(4) { width: 15mm; }
 .ced-tabla td.ced-nom { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 9pt; }
-.ced-apretada .ced-tabla td { height: 5.6mm; font-size: 8.5pt; }
+.ced-apretada .ced-tabla td { font-size: 8pt; }
+.ced-debe { display: inline-block; font-size: 6.5pt; font-weight: 800; color: #b00; border: 1px solid #b00; border-radius: 3px; padding: 0 2px; line-height: 1.3; vertical-align: middle; }
+.ced-nomfila { display: flex; align-items: center; gap: 1mm; min-width: 0; }
+.ced-nomfila > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+.ced-nomfila .ced-17, .ced-nomfila .ced-debe { flex: none; }
+.ced-nojuegan { border: 1.5px solid #000; border-top: 0; padding: 1mm 1.5mm; font-size: 7.5pt; line-height: 1.3; color: #000; }
+.ced-nojuegan b { color: #b00; } .ced-nojuegan i { font-style: normal; color: #444; }
 .ced-firma { border: 1.5px solid #000; margin-top: 2mm; height: 13mm; text-align: center; padding-top: 1mm; font-size: 9pt; }
 .ced-centro { display: flex; flex-direction: column; align-items: center; gap: 3mm; text-align: center; }
 .ced-centro b { font-size: 11pt; }
