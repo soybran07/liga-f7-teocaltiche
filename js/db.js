@@ -97,6 +97,7 @@ function usarCache() {
   db.data = c.data;
   for (const t of TABLAS) db.data[t] ||= [];
   db.faltaMigracion = !!c.faltaMigracion;
+  revisar010();
   if (!db.user && c.user) db.user = c.user;
   if (db.user && c.user && db.user.id === c.user.id) { db.rol = c.rol; db.equipoId = c.equipoId || null; db.esAdmin = !!c.rol; }
   db.offline = true; db.cacheDe = c.guardado;
@@ -195,8 +196,15 @@ export async function cargarTodo() {
     }
     db.data[t] = filas;
   }
+  revisar010();
   aplicarPendientes();
   guardarCache();
+}
+
+// migracion-010 (penales): si los partidos de Supabase no traen la columna penales_local, falta correrla.
+function revisar010() {
+  const ps = db.data.partidos || [];
+  db.falta010 = db.modo !== 'demo' && ps.length > 0 && !ps.some(p => 'penales_local' in p);
 }
 
 // Si quedan cambios en cola, se vuelven a aplicar sobre lo recién descargado.

@@ -95,6 +95,12 @@ tbody tr:hover { background: var(--verde-2); }
 
 .forma span { display: inline-block; width: 18px; height: 18px; line-height: 18px; border-radius: 4px; font-size: 11px; color: #fff; margin: 0 1px; }
 .forma .G { background: #2e9e57; } .forma .E { background: #8b968f; } .forma .P { background: #c0392b; }
+.forma .GP { background: #7fbf3f; width: 24px; } .forma .PP { background: #e67e22; width: 24px; }
+.marcador small.pen { display: block; font-size: 11px; font-weight: 600; opacity: .85; line-height: 1.1; }
+.chip-iv { display: inline-block; vertical-align: middle; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.chip-iv.ida { background: rgba(46,158,87,.25); color: #8fe3ad; border: 1px solid rgba(143,227,173,.5); }
+.chip-iv.vuelta { background: rgba(245,197,24,.22); color: #ffd76a; border: 1px solid rgba(255,215,106,.55); }
+.cap-penales { margin-top: 10px; padding: 10px; border: 1px dashed rgba(255,215,106,.6); border-radius: 12px; text-align: center; }
 
 .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--verde-2); color: var(--verde); }
 .tarjeta { display: inline-block; width: 10px; height: 14px; border-radius: 2px; vertical-align: -2px; margin-right: 3px; }
@@ -386,7 +392,8 @@ a { color: var(--verde); }
 .ced-marcador { display: flex; align-items: center; gap: 4mm; }
 .ced-marcador span { width: 21mm; height: 25mm; border: 2px solid #000; }
 .ced-marcador i { width: 7mm; height: 2.4mm; background: #000; }
-.ced-centro img { width: 50mm; height: 50mm; object-fit: contain; margin-top: 3mm; }
+.ced-marcador.ced-pen span { width: 13mm; height: 13mm; }
+.ced-centro img { width: 38mm; height: 38mm; object-fit: contain; margin-top: 3mm; }
 .ced-regla { font-size: 7.5pt; display: flex; gap: 1.5mm; align-items: center; justify-content: center; color: #333; }
 .ced-pie { display: grid; grid-template-columns: 1.3fr 1fr; gap: 10mm; align-items: end; }
 .ced-obs { display: grid; gap: 5mm; }
@@ -499,3 +506,11 @@ table.pend td:last-child { text-align: right; }
 @media screen and (max-width: 860px) { .registro-cred .hoja-pag { zoom: .8; } }
 @media screen and (max-width: 680px) { .registro-cred .hoja-pag { zoom: .55; } }
 @media screen and (max-width: 460px) { .registro-cred .hoja-pag { zoom: .42; } }
+
+/* Títulos grandes de IDA / VUELTA en el calendario y los borradores */
+.titulo-iv { display: flex; align-items: baseline; justify-content: center; gap: 14px; margin: 26px 0 12px; padding: 14px 18px; border-radius: 18px; text-align: center; }
+.titulo-iv span { font-size: clamp(30px, 6vw, 46px); font-weight: 900; letter-spacing: .12em; line-height: 1; }
+.titulo-iv small { font-size: 14px; font-weight: 700; opacity: .85; }
+.titulo-iv.ida { background: rgba(46,158,87,.28); border: 2px solid rgba(143,227,173,.6); color: #c9f5d8; }
+.titulo-iv.vuelta { background: rgba(245,197,24,.2); border: 2px solid rgba(255,215,106,.7); color: #ffe39a; }
+.titulo-iv.mixta { background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.4); color: #fff; }

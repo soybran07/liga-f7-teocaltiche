@@ -3,7 +3,7 @@ import { vistaPerfil, vistaCredenciales, estadoPagos, suspensionActiva, folioTxt
 import { vistaCedula, puedeJugar } from './cedula.js';
 import { unirGrupos, calendarizar, enfrentamientos, acomodarEnJornadas, equilibrarLocalia } from './roundrobin.js';
 const claveP = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
-import { tablaPosiciones, tablaGoleo, tablaDisciplina, jornadaEnCurso } from './stats.js';
+import { tablaPosiciones, tablaGoleo, tablaDisciplina, jornadaEnCurso, ganadorPenales, idaVuelta, etiquetaJornada, PTS_PENALES } from './stats.js';
 import { NOMBRE_LIGA } from './config.js';
 import { revisarJugador, fechaDeCurp } from './validar.js';
 import { TIPOS_FLYER, armarFlyers, dibujarFlyer } from './flyers.js';
@@ -49,6 +49,38 @@ function fmtHora(h) {
   const ap = H >= 12 ? 'pm' : 'am';
   return `${((H + 11) % 12) + 1}:${String(M || 0).padStart(2, '0')} ${ap}`;
 }
+// Marcador en HTML: "4 – 4" y debajo "pen. 5-4" si el empate se definió en penales.
+function marcadorHTML(p) {
+  return `${p.goles_local} – ${p.goles_visita}${ganadorPenales(p) ? `<small class="pen">pen. ${p.penales_local}-${p.penales_visita}</small>` : ''}`;
+}
+const chipIV = txt => txt ? `<span class="chip-iv ${txt.startsWith('Vuelta') || txt.startsWith('VUELTA') ? 'vuelta' : 'ida'}">${esc(txt)}</span>` : '';
+// Títulos grandes "IDA" / "VUELTA": pinta cada jornada con render(j, lista) y antepone un título
+// cada vez que cambia la etiqueta (con el rango de jornadas de ese tramo).
+function conTitulosIV(entradas, iv, render) {
+  const et = entradas.map(([j, l]) => etiquetaJornada(l, iv));
+  let html = '';
+  entradas.forEach(([j, l], i) => {
+    if (i === 0 || et[i] !== et[i - 1]) {
+      let k = i; while (k + 1 < entradas.length && et[k + 1] === et[i]) k++;
+      const desde = entradas[i][0], hasta = entradas[k][0];
+      const cls = et[i] === 'VUELTA' ? 'vuelta' : et[i] === 'IDA' ? 'ida' : 'mixta';
+      html += `<div class="titulo-iv ${cls}"><span>${esc(et[i])}</span><small>${desde === hasta ? `Jornada ${desde}` : `Jornadas ${desde} a ${hasta}`}</small></div>`;
+    }
+    html += render(j, l);
+  });
+  return html;
+}
+
+// Penales: '' o número >= 0. Devuelve [pl, pv] o [null, null]; lanza error si no tiene sentido.
+function leerPenales(gl, gv, a, b) {
+  const pl = numONull(a), pv = numONull(b);
+  if (gl == null || gv == null || gl !== gv) return [null, null];
+  if (pl == null && pv == null) return [null, null];
+  if (pl == null || pv == null) throw new Error('Escribe los penales de los dos equipos.');
+  if (pl === pv) throw new Error('En penales no puede haber empate: revisa el resultado de la tanda.');
+  return [pl, pv];
+}
+
 function toast(msg, error = false) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.className = 'toast' + (error ? ' error' : ''); t.hidden = false;
@@ -201,7 +233,7 @@ function vistaPublica() {
 function filaPartido(p, eq) {
   const L = eq.get(p.local_id), V = eq.get(p.visita_id);
   const jugado = p.estado === 'jugado' && p.goles_local != null;
-  const marc = jugado ? `<div class="marcador">${p.goles_local} – ${p.goles_visita}</div>`
+  const marc = jugado ? `<div class="marcador">${marcadorHTML(p)}</div>`
     : `<div class="marcador pend">${p.estado === 'suspendido' ? 'Susp.' : (fmtHora(p.hora) || 'vs')}</div>`;
   const meta = [fmtFecha(p.fecha), jugado ? fmtHora(p.hora) : '', p.cancha].filter(Boolean).map(esc).join(' · ');
   return `<div class="partido"><div class="loc">${esc(L?.nombre || '¿?')}</div>${marc}<div class="vis">${esc(V?.nombre || '¿?')}</div>
@@ -216,15 +248,16 @@ function pubCalendario(t) {
     <p class="muted" style="margin:0;font-size:13px">No cuentan para la tabla.</p>${ams.map(p => filaPartido(p, mapa(D().equipos))).join('')}</div>` : '';
   if (!ps.length) return cardAms + `<div class="card vacio">Aún no hay jornadas programadas.</div>`;
   const eq = mapa(equiposDe(t.id));
+  const iv = idaVuelta(ps);
   const porJ = new Map();
   ps.forEach(p => { if (!porJ.has(p.jornada)) porJ.set(p.jornada, []); porJ.get(p.jornada).push(p); });
-  return [...porJ.entries()].map(([j, lista]) => {
+  return conTitulosIV([...porJ.entries()], iv, (j, lista) => {
     const juegan = new Set(lista.flatMap(p => [p.local_id, p.visita_id]));
     const descansan = [...eq.values()].filter(e => !juegan.has(e.id)).map(e => e.nombre);
-    return `<div class="card"><div class="fila entre"><h3 style="margin:0">Jornada ${j}</h3>
+    return `<div class="card"><div class="fila entre"><h3 style="margin:0">Jornada ${j} ${chipIV(etiquetaJornada(lista, iv))}</h3>
       ${descansan.length ? `<span class="muted" style="font-size:13px">Descansa: ${descansan.map(esc).join(', ')}</span>` : ''}</div>
       ${lista.map(p => filaPartido(p, eq)).join('')}</div>`;
-  }).join('') + cardAms;
+  }) + cardAms;
 }
 
 function tablaHTML(filas) {
@@ -240,7 +273,7 @@ function pubTabla(t) {
   if (!eqs.length) return `<div class="card vacio">Aún no hay equipos.</div>`;
   const ps = partidosDe(t.id);
   const gs = grupos(eqs);
-  const pie = `<p class="muted" style="font-size:13px">Victoria ${t.pts_victoria} pts · Empate ${t.pts_empate} pt. Desempate: diferencia de goles, goles a favor.</p>`;
+  const pie = `<p class="muted" style="font-size:13px">Victoria ${t.pts_victoria} pts · Empate: se define en penales, el ganador se lleva ${PTS_PENALES.ganador} pts y el perdedor ${PTS_PENALES.perdedor} pt (los goles de penal no cuentan en GF, GC ni goleo). En "Últimos": GP = ganó en penales, PP = perdió en penales. Desempate: diferencia de goles, goles a favor.</p>`;
   if (!gs.length) return `<div class="card">${tablaHTML(tablaPosiciones(t, eqs, ps))}</div>${pie}`;
   return gs.map(g => {
     const de = eqs.filter(e => (e.grupo || '').trim() === g);
@@ -343,7 +376,8 @@ function vistaAdmin() {
   if (!lista.some(([id]) => id === st.tabAdmin)) st.tabAdmin = lista[0][0];
   const cuerpo = { resultados: admResultados, equipos: admEquipos, generar: admGenerar, torneos: admTorneos, usuarios: admUsuarios, adeudos: admAdeudos, respaldo: admRespaldo }[st.tabAdmin](t);
   const avisoRoles = db.faltaRoles && db.rol === 'admin' ? `<div class="card" style="border-color:#f5c518"><b>Falta un paso en Supabase:</b> para los usuarios de finanzas y captura, y las jornadas en borrador, corre <code>supabase/migracion-003-roles-borrador.sql</code>.</div>` : '';
-  const aviso = avisoRoles + (db.faltaMigracion ? `<div class="card" style="border-color:#f5c518"><b>Falta un paso en Supabase:</b> para usar credenciales, pagos y suspensiones corre una vez el archivo <code>supabase/migracion-002-credenciales.sql</code> en Supabase &gt; SQL Editor.</div>` : '');
+  const aviso010 = db.falta010 && db.rol === 'admin' ? `<div class="card" style="border-color:#f5c518"><b>Falta un paso en Supabase:</b> para capturar los penales de los empates corre <code>supabase/migracion-010-penales.sql</code> en Supabase &gt; SQL Editor.</div>` : '';
+  const aviso = aviso010 + avisoRoles + (db.faltaMigracion ? `<div class="card" style="border-color:#f5c518"><b>Falta un paso en Supabase:</b> para usar credenciales, pagos y suspensiones corre una vez el archivo <code>supabase/migracion-002-credenciales.sql</code> en Supabase &gt; SQL Editor.</div>` : '');
   return cab + aviso + tabs(lista, st.tabAdmin, 'tabAdmin') + cuerpo;
 }
 
@@ -680,20 +714,22 @@ function admGenerar(t) {
   const ultimaFecha = ps.map(p => p.fecha).filter(Boolean).sort().pop();
   const gs = grupos(eqs);
   const eq = mapa(eqs);
+  const iv = idaVuelta(ps);
   const porJ = new Map();
   borradores.forEach(p => { if (!porJ.has(p.jornada)) porJ.set(p.jornada, []); porJ.get(p.jornada).push(p); });
   const htmlBorr = borradores.length ? `<div class="card" style="border-color:#f5c518">
       <div class="fila entre"><h2 style="margin:0">Borradores: ${porJ.size} jornadas, ${borradores.length} partidos</h2>
         <div class="fila"><button class="btn" data-act="publicar-todo">Publicar todas</button><button class="btn peligro" data-act="borrar-borradores">Borrar borradores</button></div></div>
-      <p class="muted">Nadie más las ve hasta que las publiques. Revisa y corrige fechas y horarios; con ⇄ cambias quién es local.</p>
-      ${[...porJ.entries()].map(([j, l]) => `<div class="card" style="margin:10px 0"><div class="fila entre"><h3 style="margin:0">Jornada ${j}</h3>
+      <p class="muted">Nadie más las ve hasta que las publiques. Revisa y corrige fechas y horarios; con ⇄ cambias quién es local. Cada jornada y cada partido dice si es de <b>IDA</b> (primera vez que se enfrentan) o de <b>VUELTA</b> (ya se enfrentaron antes).</p>
+      ${conTitulosIV([...porJ.entries()].sort((a, b) => a[0] - b[0]), iv, (j, l) => `<div class="card" style="margin:10px 0"><div class="fila entre"><h3 style="margin:0">Jornada ${j} ${chipIV(etiquetaJornada(l, iv))}</h3>
           <button class="btn chico" data-act="publicar-jornada" data-j="${j}">Publicar jornada ${j}</button></div>
         <div class="tabla-wrap"><table><tbody>${l.map(p => `<tr>
           <td class="izq">${esc(eq.get(p.local_id)?.nombre)}</td><td><button class="btn sec chico" data-act="b-invertir" data-id="${p.id}" title="Cambiar localía">⇄</button></td>
           <td class="izq">${esc(eq.get(p.visita_id)?.nombre)}</td>
+          <td>${chipIV(iv.get(p.id))}</td>
           <td><input type="date" value="${esc(p.fecha || '')}" data-cambio="b-fecha" data-id="${p.id}"></td>
           <td><input type="time" value="${esc(p.hora || '')}" data-cambio="b-hora" data-id="${p.id}"></td>
-          <td><button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">x</button></td></tr>`).join('')}</tbody></table></div></div>`).join('')}
+          <td><button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">x</button></td></tr>`).join('')}</tbody></table></div></div>`)}
     </div>` : '';
   return botonFlyers() + panelFlyers(t) + `<div class="card"><h2 style="margin-top:0">Generar jornadas que faltan</h2>
     <p class="muted">${eqs.length} equipos · ${publicados.length} partidos publicados hasta la jornada ${Math.max(0, ...publicados.map(p => p.jornada))}.
@@ -769,7 +805,7 @@ function generarJornadas(f, d) {
   const nuevos = calendarizar(todas, { inicio: d.inicio, dias, horas, cancha: d.cancha, semanasEntreJornadas: Number(d.semanas) || 1, jornadaInicial: maxJ + 1 });
   seguro(async () => {
     await insertar('partidos', nuevos.map(p => ({ ...p, torneo_id: st.torneoId, estado: 'borrador' })));
-    toast(`${todas.length} jornadas (${nuevos.length} partidos) creadas en borrador`);
+    toast(`${todas.length} jornadas en borrador (${nuevos.length} partidos): ${ida.length} de ida y ${vuelta.length} de vuelta`);
   });
 }
 
@@ -793,10 +829,11 @@ function admResultados(t) {
       <div class="fila"><a class="btn sec" href="#/cedula/${p.id}">📝 Crear cédula</a><button class="btn" data-act="capturar" data-id="${p.id}">Capturar resultado</button></div></div>`;
   const cabPend = lista.length ? `<div class="card"><h2 style="margin-top:0">${porCapturar.length ? `Por capturar (${porCapturar.length})` : 'Próximos juegos'}</h2>${lista.map(filaPend).join('')}</div>` : '';
   const jornadas = [...new Set(ps.map(p => p.jornada))];
+  const iv = idaVuelta(ps);
   if (!jornadas.includes(st.jornadaAdmin)) st.jornadaAdmin = jornadaEnCurso(ps, hoy) ?? ps[ps.length - 1].jornada;
   const enJ = ps.filter(p => p.jornada === st.jornadaAdmin);
   const selJ = `<div class="fila" style="margin:6px 0 10px"><h2 style="margin:0">Todos los juegos</h2><select data-cambio="jornada" style="width:auto">${jornadas.map(j =>
-    `<option value="${j}" ${j === st.jornadaAdmin ? 'selected' : ''}>Jornada ${j}${ps.filter(p => p.jornada === j).every(p => p.estado === 'jugado') ? ' ✓' : ''}</option>`).join('')}</select></div>`;
+    `<option value="${j}" ${j === st.jornadaAdmin ? 'selected' : ''}>Jornada ${j} · ${etiquetaJornada(ps.filter(p => p.jornada === j), iv)}${ps.filter(p => p.jornada === j).every(p => p.estado === 'jugado') ? ' ✓' : ''}</option>`).join('')}</select></div>`;
   const malas = ps.filter(p => !fechaPartidoOk(p.fecha));
   const avisoFechas = malas.length ? `<div class="card" style="border-color:#f5c518"><b>⚠️ Fechas con el año mal escrito:</b>
     ${malas.map(p => `<div style="font-size:14px;margin-top:4px">Jornada ${p.jornada}: ${esc(eq.get(p.local_id)?.nombre)} vs ${esc(eq.get(p.visita_id)?.nombre)} · dice ${esc(p.fecha)}</div>`).join('')}
@@ -808,10 +845,10 @@ function admResultados(t) {
     return `<div class="card">
       <div class="fila" style="justify-content:center;font-weight:600;gap:12px">
         <span style="flex:1;text-align:right;min-width:90px">${esc(L?.nombre)}</span>
-        <span class="marcador">${p.estado === 'jugado' ? `${p.goles_local} – ${p.goles_visita}` : 'vs'}</span>
+        <span class="marcador">${p.estado === 'jugado' ? marcadorHTML(p) : 'vs'}</span>
         <span style="flex:1;min-width:90px">${esc(V?.nombre)}</span></div>
-      <div class="muted" style="text-align:center;font-size:13px;margin:4px 0 8px">${fmtFecha(p.fecha)} ${fmtHora(p.hora)} · ${p.estado}${evs.length ? ` · ${goles} goles y ${tarj} tarjetas capturados` : ''}</div>
-      <div class="fila" style="justify-content:center">${p.estado === 'jugado' ? '' : `<a class="btn sec" href="#/cedula/${p.id}">📝 Crear cédula</a>`}<button class="btn" data-act="capturar" data-id="${p.id}">${p.estado === 'jugado' ? 'Corregir resultado' : 'Capturar resultado'}</button>
+      <div class="muted" style="text-align:center;font-size:13px;margin:4px 0 8px">${chipIV(iv.get(p.id))} ${fmtFecha(p.fecha)} ${fmtHora(p.hora)} · ${p.estado}${evs.length ? ` · ${goles} goles y ${tarj} tarjetas capturados` : ''}</div>
+      <div class="fila" style="justify-content:center">${p.estado === 'jugado' && p.goles_local != null && Number(p.goles_local) === Number(p.goles_visita) && !ganadorPenales(p) ? '<div class="muted" style="width:100%;text-align:center;color:#f5c518">⚠️ Empate sin penales capturados: cuenta 1 pt a cada uno hasta que se capturen.</div>' : ''}${p.estado === 'jugado' ? '' : `<a class="btn sec" href="#/cedula/${p.id}">📝 Crear cédula</a>`}<button class="btn" data-act="capturar" data-id="${p.id}">${p.estado === 'jugado' ? 'Corregir resultado' : 'Capturar resultado'}</button>
         <button class="btn sec chico" data-act="detalles" data-id="${p.id}">${st.abierto === p.id ? 'Ocultar' : 'Fecha, estado y notas'}</button>
         ${db.rol === 'admin' ? `<button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">Borrar</button>` : ''}</div>
       ${st.abierto === p.id ? formPartido(p, L, V) : ''}
@@ -825,6 +862,8 @@ function formPartido(p, L, V) {
         <div class="form-grid">
           <div class="campo"><label>Goles ${esc(L?.nombre)}</label><input name="goles_local" type="number" min="0" value="${p.goles_local ?? ''}"></div>
           <div class="campo"><label>Goles ${esc(V?.nombre)}</label><input name="goles_visita" type="number" min="0" value="${p.goles_visita ?? ''}"></div>
+          <div class="campo"><label>Penales ${esc(L?.nombre)} (solo si empataron)</label><input name="penales_local" type="number" min="0" value="${p.penales_local ?? ''}"></div>
+          <div class="campo"><label>Penales ${esc(V?.nombre)} (solo si empataron)</label><input name="penales_visita" type="number" min="0" value="${p.penales_visita ?? ''}"></div>
           <div class="campo"><label>Fecha</label><input name="fecha" type="date" min="2024-01-01" max="2099-12-31" value="${esc(p.fecha || '')}"></div>
           <div class="campo"><label>Hora</label><input name="hora" type="time" value="${esc(p.hora || '')}"></div>
           <div class="campo"><label>Estado</label><select name="estado">${['programado', 'jugado', 'suspendido'].map(s => `<option ${s === p.estado ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
@@ -845,7 +884,7 @@ function panelAmistosos(t) {
     const L = eqT.get(p.local_id), V = eqT.get(p.visita_id);
     const jugado = p.estado === 'jugado' && p.goles_local != null;
     return `<div style="padding:10px 0;border-bottom:1px solid var(--borde)">
-      <div class="fila entre"><div><b>${esc(L?.nombre || '¿?')}</b> ${jugado ? `<b>${p.goles_local} – ${p.goles_visita}</b>` : 'vs'} <b>${esc(V?.nombre || '¿?')}</b>
+      <div class="fila entre"><div><b>${esc(L?.nombre || '¿?')}</b> ${jugado ? `<b>${marcadorHTML(p)}</b>` : 'vs'} <b>${esc(V?.nombre || '¿?')}</b>
         <div class="muted" style="font-size:13px">Amistoso · ${fmtFecha(p.fecha)} ${fmtHora(p.hora)}${p.cancha ? ' · ' + esc(p.cancha) : ''} · ${p.estado}</div></div>
       <div class="fila"><button class="btn sec chico" data-act="detalles" data-id="${p.id}">${st.abierto === p.id ? 'Ocultar' : 'Marcador y fecha'}</button>
         ${db.rol === 'admin' ? `<button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">Borrar</button>` : ''}</div></div>
@@ -869,7 +908,8 @@ function abrirCaptura(id) {
   D().eventos.filter(e => e.partido_id === id).forEach(e => { (c[e.jugador_id] ||= { gol: 0, amarilla: 0, roja: 0, azul: 0 })[e.tipo]++; });
   const golesEv = eqId => D().eventos.filter(e => e.partido_id === id && e.tipo === 'gol' && e.equipo_id === eqId).length;
   const manual = p.estado === 'jugado' && (Number(p.goles_local) !== golesEv(p.local_id) || Number(p.goles_visita) !== golesEv(p.visita_id));
-  st.cap = { id, c, base: JSON.parse(JSON.stringify(c)), manual, gl: p.goles_local ?? 0, gv: p.goles_visita ?? 0 };
+  st.cap = { id, c, base: JSON.parse(JSON.stringify(c)), manual, gl: p.goles_local ?? 0, gv: p.goles_visita ?? 0,
+    pl: p.penales_local ?? '', pv: p.penales_visita ?? '' };
   window.scrollTo?.(0, 0);
 }
 
@@ -900,6 +940,11 @@ function pantallaCaptura() {
         ${st.cap.manual ? `<input class="num" type="number" min="0" value="${gl}" data-cambio="cap-gl"> – <input class="num" type="number" min="0" value="${gv}" data-cambio="cap-gv">`
           : `<b>${gl} – ${gv}</b>`}<span>${esc(eq.get(p.visita_id)?.nombre)}</span></div>
       <label style="display:flex;gap:6px;justify-content:center;align-items:center;margin:6px 0 0"><input type="checkbox" data-act="cap-manual" ${st.cap.manual ? 'checked' : ''}> Ajustar marcador a mano (default o autogol)</label>
+      ${gl === gv ? `<div class="cap-penales"><b>Empate: tanda de penales</b>
+        <div class="cap-marcador"><span>${esc(eq.get(p.local_id)?.nombre)}</span>
+          <input class="num" type="number" min="0" value="${esc(st.cap.pl)}" data-cambio="cap-pl"> – <input class="num" type="number" min="0" value="${esc(st.cap.pv)}" data-cambio="cap-pv">
+          <span>${esc(eq.get(p.visita_id)?.nombre)}</span></div>
+        <div class="muted" style="font-size:13px">El ganador en penales suma ${PTS_PENALES.ganador} pts y el perdedor ${PTS_PENALES.perdedor} pt. Los penales no cuentan como goles.</div></div>` : ''}
     </div>
     <div class="cap-cols">${columna(p.local_id)}${columna(p.visita_id)}</div>
     <div class="fila" style="justify-content:center;margin:10px 0 20px"><button class="btn" data-act="cap-guardar">Guardar resultado</button><button class="btn sec" data-act="cap-cancelar">Cancelar</button></div>
@@ -925,6 +970,9 @@ async function registrarEvento(p, j, tipo) {
 async function guardarCaptura() {
   const p = D().partidos.find(x => x.id === st.cap.id);
   const [gl, gv] = marcadorCaptura(p);
+  const [pl, pv] = leerPenales(gl, gv, st.cap.pl, st.cap.pv);
+  if (gl === gv && pl == null && !confirm('Quedó empatado y no capturaste los penales. ¿Guardar así? (cuenta 1 punto a cada equipo hasta que captures la tanda)')) return;
+  if (pl != null && db.falta010) throw new Error('Para guardar penales falta correr supabase/migracion-010-penales.sql en Supabase.');
   const js = [...jugadoresDe(p.local_id), ...jugadoresDe(p.visita_id)];
   const avisos = [];
   for (const j of js) {
@@ -939,9 +987,9 @@ async function guardarCaptura() {
       ((s.motivo === 'Tarjeta roja' && !v.roja) || (s.motivo === 'Doble amarilla' && (v.amarilla || 0) < 2)));
     if (quitar.length) await borrar('suspensiones', quitar.map(s => s.id));
   }
-  await actualizar('partidos', p.id, { goles_local: gl, goles_visita: gv, estado: 'jugado' });
+  await actualizar('partidos', p.id, { goles_local: gl, goles_visita: gv, estado: 'jugado', ...(db.falta010 ? {} : { penales_local: pl, penales_visita: pv }) });
   st.cap = null;
-  toast(`Resultado guardado: ${gl} – ${gv}${avisos.length ? ' · Suspensiones: ' + avisos.join(', ') : ''}`);
+  toast(`Resultado guardado: ${gl} – ${gv}${pl != null ? ` (pen. ${pl}-${pv})` : ''}${avisos.length ? ' · Suspensiones: ' + avisos.join(', ') : ''}`);
 }
 
 // ----- Panel del capitán: todo sobre su equipo (solo lectura) -----
@@ -1288,8 +1336,10 @@ $app.addEventListener('change', ev => {
   if (c === 'adeudo-eq') { st.adeudoEq = el.value; render(); }
   if (c === 'jornada') { st.jornadaAdmin = Number(el.value); st.abierto = null; render(); }
   if (c === 'b-fecha' || c === 'b-hora') seguro(() => actualizar('partidos', el.dataset.id, { [c === 'b-fecha' ? 'fecha' : 'hora']: el.value }));
-  if (c === 'cap-gl') st.cap.gl = Number(el.value) || 0;
-  if (c === 'cap-gv') st.cap.gv = Number(el.value) || 0;
+  if (c === 'cap-gl') { st.cap.gl = Number(el.value) || 0; render(); }
+  if (c === 'cap-gv') { st.cap.gv = Number(el.value) || 0; render(); }
+  if (c === 'cap-pl') st.cap.pl = el.value;
+  if (c === 'cap-pv') st.cap.pv = el.value;
   if (c === 'importar' && el.files[0]) {
     el.files[0].text().then(txt => seguro(async () => {
       const r = await importarJSON(txt);
@@ -1377,7 +1427,10 @@ $app.addEventListener('submit', ev => {
       if (gl != null && gv != null && estado === 'programado') estado = 'jugado';
       if (estado === 'jugado' && (gl == null || gv == null)) throw new Error('Para marcarlo como jugado escribe los goles de ambos equipos.');
       if (!fechaPartidoOk(d.fecha)) throw new Error('Revisa el año de la fecha: dice ' + String(d.fecha).slice(0, 4) + '.');
-      await actualizar('partidos', f.dataset.id, { goles_local: gl, goles_visita: gv, fecha: d.fecha, hora: d.hora, estado, notas: d.notas });
+      const [pl, pv] = leerPenales(gl, gv, d.penales_local, d.penales_visita);
+      if (pl != null && db.falta010) throw new Error('Para guardar penales falta correr supabase/migracion-010-penales.sql en Supabase.');
+      await actualizar('partidos', f.dataset.id, { goles_local: gl, goles_visita: gv, fecha: d.fecha, hora: d.hora, estado, notas: d.notas,
+        ...(db.falta010 ? {} : { penales_local: pl, penales_visita: pv }) });
       toast('Resultado guardado');
     }),
     evento: () => seguro(async () => {

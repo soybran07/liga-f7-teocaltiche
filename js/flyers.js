@@ -1,7 +1,7 @@
 // Flyers para redes: imágenes PNG con las estadísticas a la fecha, logos de la liga,
 // la foto de la cancha de fondo y paneles "liquid glass". Se dibujan en un <canvas>,
 // así funcionan sin internet y se pueden descargar o compartir desde el celular.
-import { tablaPosiciones, tablaGoleo, jornadaEnCurso } from './stats.js';
+import { tablaPosiciones, tablaGoleo, jornadaEnCurso, ganadorPenales } from './stats.js';
 
 export const TIPOS_FLYER = [
   ['tabla', 'Tabla de posiciones'],
@@ -449,16 +449,18 @@ function pPartidos(g, f, a, col) {
     if (otraLiga) texto(g, p._rama === 'femenil' ? 'FEM' : 'VAR', a.x + 2, ami ? mid - 8 : mid, { size: 15, peso: '900', base: 'middle', color: otraLiga.claro });
     if (ami) texto(g, 'AMIST.', a.x + 2, otraLiga ? mid + 9 : mid, { size: 12, peso: '900', base: 'middle', color: '#ffd76a' });
     const gL = Number(p.goles_local), gV = Number(p.goles_visita);
+    const pen = jugado ? ganadorPenales(p) : null; // empate definido en penales
     texto(g, L, centro - anchoM / 2 - 20, mid, { size: fs, peso: '800', alin: 'right', base: 'middle', maxW: lado,
-      color: jugado && gL < gV ? 'rgba(255,255,255,.7)' : '#fff' });
+      color: jugado && (gL < gV || pen === 'visita') ? 'rgba(255,255,255,.7)' : '#fff' });
     texto(g, V, centro + anchoM / 2 + 20, mid, { size: fs, peso: '800', base: 'middle', maxW: lado,
-      color: jugado && gV < gL ? 'rgba(255,255,255,.7)' : '#fff' });
+      color: jugado && (gV < gL || pen === 'local') ? 'rgba(255,255,255,.7)' : '#fff' });
     caja(g, centro - anchoM / 2, mid - alto * .3, anchoM, alto * .6, 18);
     g.fillStyle = jugado ? (otraLiga || col).fuerte : 'rgba(255,255,255,.16)'; g.fill();
     g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,255,255,.4)'; g.stroke();
-    const enCaja = jugado ? `${gL} - ${gV}` : p.estado === 'suspendido' ? 'SUSP.' : (hora(p.hora) || 'VS');
+    const enCaja = jugado ? `${gL} - ${gV}${pen && alto < 64 ? ` (${p.penales_local}-${p.penales_visita})` : ''}` : p.estado === 'suspendido' ? 'SUSP.' : (hora(p.hora) || 'VS');
     texto(g, enCaja, centro, mid + 2, { size: jugado ? fs + 8 : fs, fuente: FUENTE_T, peso: '400', alin: 'center', base: 'middle', maxW: anchoM - 16 });
-    if (jugado && f.tipo !== 'resultados' && alto >= 64) texto(g, 'FINAL', centro, mid + alto * .3 + 14, { size: 14, peso: '800', alin: 'center', color: 'rgba(255,255,255,.75)' });
+    if (pen && alto >= 64) texto(g, `PENALES ${p.penales_local}-${p.penales_visita}`, centro, mid + alto * .3 + 14, { size: 15, peso: '900', alin: 'center', color: '#ffd76a' });
+    else if (jugado && f.tipo !== 'resultados' && alto >= 64) texto(g, 'FINAL', centro, mid + alto * .3 + 14, { size: 14, peso: '800', alin: 'center', color: 'rgba(255,255,255,.75)' });
     const mismaSede = (x, y) => { x = String(x || '').toLowerCase().trim(); y = String(y || '').toLowerCase().trim(); return !x || !y || x.includes(y) || y.includes(x); };
     if (!mismaSede(p.cancha, f.sede)) texto(g, p.cancha, centro, y + alto - 8, { size: 16, peso: '600', alin: 'center', color: 'rgba(255,255,255,.75)', maxW: a.w - 40 });
     y += alto;
