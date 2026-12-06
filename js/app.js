@@ -129,6 +129,7 @@ function ruta() {
   if (h.startsWith('#/cedula/')) return 'cedula';
   if (h.startsWith('#/registro/')) return 'registro';
   if (h.startsWith('#/reglamento')) return 'reglamento';
+  if (h.startsWith('#/la-liga')) return 'laliga';
   if (h.startsWith('#/varonil')) return 'varonil';
   if (h.startsWith('#/femenil')) return 'femenil';
   return 'inicio';
@@ -141,7 +142,8 @@ function render() {
   if (t) st.torneoId = t.id;
   document.body.dataset.tema = st.rama || (r === 'admin' ? 'admin' : 'inicio');
   delete document.body.dataset.alerta;
-  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('activo', a.dataset.nav === r));
+  const navR = r === 'reglamento' ? 'laliga' : r;
+  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('activo', a.dataset.nav === navR));
   pintarSesion(r);
   const aviso = document.getElementById('aviso');
   if (db.modo === 'demo') {
@@ -149,6 +151,7 @@ function render() {
     aviso.textContent = 'Modo demo: los datos se guardan solo en este navegador. Conecta Supabase (ver LEEME) para guardarlos en la nube y publicarlos.';
   } else aviso.hidden = true;
   if (r === 'reglamento') { $app.innerHTML = vistaReglamento(); return; }
+  if (r === 'laliga') { $app.innerHTML = vistaLaLiga(); return; }
   if (r === 'registro') { $app.innerHTML = vistaRegistro(decodeURIComponent(location.hash.slice('#/registro/'.length))); return; }
   if (r === 'perfil') { $app.innerHTML = vistaPerfil(decodeURIComponent(location.hash.slice(4))); return; }
   if (r === 'cedula') { $app.innerHTML = esStaff() ? vistaCedula(location.hash.slice('#/cedula/'.length)) : vistaAdmin(); return; }
@@ -191,6 +194,63 @@ function cifrasDe(rama) {
   };
 }
 
+
+// Torneo vigente de cada liga para el feed de la portada.
+const torneoPortada = rama => { const ts = torneosDe(rama); return ts.find(t => t.activo !== false) || ts[0] || null; };
+
+// Líderes de goleo (top 5) de una liga.
+function goleoPortada(rama) {
+  const t = torneoPortada(rama);
+  const filas = t ? tablaGoleo(eventosDeTorneo(t.id), mapa(D().jugadores), mapa(equiposDe(t.id))).slice(0, 5) : [];
+  const L = LIGAS[rama];
+  const cuerpo = filas.length ? `<ol class="feed-lista">${filas.map((f, i) => `<li class="${i === 0 ? 'lider' : ''}">
+      <span class="feed-n">${i === 0 ? '👑' : i + 1}</span>
+      <span class="feed-nom"><b>${esc(f.jugador.nombre)}</b><small>${esc(f.equipo?.nombre || '')}</small></span>
+      <span class="feed-val">${f.goles}<small>${f.goles === 1 ? 'gol' : 'goles'}</small></span></li>`).join('')}</ol>`
+    : `<p class="feed-vacio">Todavía no hay goles registrados.</p>`;
+  return `<div class="feed-col feed-${rama}"><h3><img src="${L.logo}" alt="" width="28" height="28">${rama === 'varonil' ? 'Varonil' : 'Femenil'}</h3>${cuerpo}</div>`;
+}
+
+// Porterías menos vencidas (top 3): menos goles recibidos por partido y vallas invictas.
+function porterosPortada(rama) {
+  const t = torneoPortada(rama), L = LIGAS[rama];
+  let filas = [];
+  if (t) {
+    const ps = partidosDe(t.id).filter(p => p.estado === 'jugado' && p.goles_local != null && p.goles_visita != null);
+    const inv = new Map();
+    ps.forEach(p => {
+      if (Number(p.goles_visita) === 0) inv.set(p.local_id, (inv.get(p.local_id) || 0) + 1);
+      if (Number(p.goles_local) === 0) inv.set(p.visita_id, (inv.get(p.visita_id) || 0) + 1);
+    });
+    filas = tablaPosiciones(t, equiposDe(t.id), ps).filter(f => f.pj)
+      .map(f => ({ ...f, prom: f.gc / f.pj, inv: inv.get(f.equipo.id) || 0 }))
+      .sort((a, b) => a.prom - b.prom || b.inv - a.inv || a.gc - b.gc).slice(0, 3);
+  }
+  const n1 = v => (Math.round(v * 10) / 10).toLocaleString('es-MX');
+  const cuerpo = filas.length ? `<ol class="feed-lista">${filas.map((f, i) => `<li class="${i === 0 ? 'lider' : ''}">
+      <span class="feed-n">${i === 0 ? '🧤' : i + 1}</span>
+      <span class="feed-nom"><b>${esc(f.equipo.nombre)}</b><small>${f.gc} goles recibidos en ${f.pj} ${f.pj === 1 ? 'partido' : 'partidos'}${f.inv ? ` · ${f.inv} sin recibir gol` : ''}</small></span>
+      <span class="feed-val">${n1(f.prom)}<small>por partido</small></span></li>`).join('')}</ol>`
+    : `<p class="feed-vacio">Aparece cuando se juegue el primer partido.</p>`;
+  return `<div class="feed-col feed-${rama}"><h3><img src="${L.logo}" alt="" width="28" height="28">${rama === 'varonil' ? 'Varonil' : 'Femenil'}</h3>${cuerpo}</div>`;
+}
+
+// Próximos juegos (hasta 6) de una liga, incluidos amistosos.
+function proximosPortada(rama) {
+  const L = LIGAS[rama], hoy = hoyISO();
+  const ids = new Set(torneosDe(rama).filter(t => t.activo !== false).map(t => t.id));
+  const eq = mapa(D().equipos);
+  const ps = D().partidos.filter(p => ids.has(p.torneo_id) && p.estado === 'programado' && (!p.fecha || String(p.fecha) >= hoy))
+    .sort((a, b) => String(a.fecha || '9').localeCompare(String(b.fecha || '9')) || String(a.hora || '').localeCompare(String(b.hora || '')))
+    .slice(0, 6);
+  const cuerpo = ps.length ? `<ul class="feed-juegos">${ps.map(p => `<li>
+      <span class="fj-cuando">${p.fecha === hoy ? '<b class="fj-hoy">HOY</b>' : esc(fmtFecha(p.fecha))}<small>${esc(fmtHora(p.hora))}${esAmistoso(p) ? ' · Amistoso' : ` · J${p.jornada}`}</small></span>
+      <span class="fj-eq">${esc(eq.get(p.local_id)?.nombre || '¿?')}</span><span class="fj-vs">vs</span><span class="fj-eq">${esc(eq.get(p.visita_id)?.nombre || '¿?')}</span></li>`).join('')}</ul>`
+    : `<p class="feed-vacio">Sin juegos programados por ahora.</p>`;
+  return `<div class="feed-col feed-${rama}"><h3><img src="${L.logo}" alt="" width="28" height="28">${rama === 'varonil' ? 'Varonil' : 'Femenil'}</h3>${cuerpo}
+    <a class="feed-mas" href="#/${rama}">Ver calendario completo →</a></div>`;
+}
+
 function vistaInicio() {
   const tarjetaLiga = rama => {
     const L = LIGAS[rama], c = cifrasDe(rama), hay = torneosDe(rama).length > 0;
@@ -198,7 +258,7 @@ function vistaInicio() {
       <img src="${L.logo}" alt="Logo ${L.nombre}" width="220" height="220">
       <h2>${L.nombre}</h2>
       ${hay ? `<div class="cifras"><div><b>${c.equipos}</b><span>equipos</span></div><div><b>${c.jugadores}</b><span>jugadores</span></div>
-        <div><b>${c.jugados}</b><span>partidos jugados</span></div><div><b>${c.goles}</b><span>goles</span></div></div>`
+        <div><b>${c.jugados}</b><span>partidos</span></div><div><b>${c.goles}</b><span>goles</span></div></div>`
         : `<p class="muted">Muy pronto: inscripciones y calendario.</p>`}
       <span class="liga-btn">Ver estadísticas →</span></a>`;
   };
@@ -208,6 +268,36 @@ function vistaInicio() {
       <p class="hero-sub">Las ligas juveniles municipales de fútbol rápido de Teocaltiche. Aquí encuentras el calendario, los resultados, la tabla de posiciones y el goleo de cada liga, siempre al día.</p>
     </section>
     <section class="ligas">${tarjetaLiga('varonil')}${tarjetaLiga('femenil')}</section>
+    <section class="card feed">
+      <h2 class="feed-tit"><span>⚽</span> Líderes de goleo</h2>
+      <div class="feed-dos">${goleoPortada('varonil')}${goleoPortada('femenil')}</div>
+    </section>
+    <section class="card feed">
+      <h2 class="feed-tit"><span>🧤</span> Mejores porteros</h2>
+      <p class="feed-sub">Las porterías menos vencidas de cada liga: menos goles recibidos por partido.</p>
+      <div class="feed-dos">${porterosPortada('varonil')}${porterosPortada('femenil')}</div>
+    </section>
+    <section class="card feed">
+      <h2 class="feed-tit"><span>🗓️</span> Próximos juegos</h2>
+      <div class="feed-dos">${proximosPortada('varonil')}${proximosPortada('femenil')}</div>
+    </section>
+    <section class="flyer-cancha">
+      <div class="fc-velo">
+        <p class="fc-pre">La cancha es de todos</p>
+        <h2>Cuida la integridad<br>de tu cancha</h2>
+        <p class="fc-grande">¡Mantenla limpia!</p>
+        <ul class="fc-tips"><li>🗑️ Tira la basura en su lugar</li><li>🥤 Llévate tus botellas</li><li>🤝 Respeta las instalaciones</li></ul>
+        <div class="fc-logos"><img src="img/logo-varonil.png" alt="" width="56" height="56"><img src="img/logo-femenil.png" alt="" width="56" height="56"></div>
+      </div>
+    </section>`;
+}
+
+// Pestaña "La liga": qué es, sede, días, requisitos y reglamento.
+function vistaLaLiga() {
+  return `<section class="hero hero-chico">
+      <p class="hero-pre">Dirección de Ligas Juveniles · Teocaltiche, Jalisco</p>
+      <h1>La <span class="hero-f7">Liga</span></h1>
+    </section>
     <section class="card info">
       <h2>¿Qué es la Liga F7?</h2>
       <p>La Liga Juvenil de Fútbol 7 es un espacio deportivo comunitario de Teocaltiche para adolescentes y jóvenes de <b>11 a 17 años</b>. Nació para promover la convivencia sana, la actividad física y el juego limpio, y para alejar a los jóvenes de las adicciones y la violencia.</p>
@@ -1478,6 +1568,35 @@ $app.addEventListener('submit', ev => {
 });
 
 window.addEventListener('hashchange', () => { render(); window.scrollTo?.(0, 0); });
+
+// ---------- Fondo que va cambiando de foto ----------
+// Cada 9 s pasa a la siguiente foto de la cancha con un fundido suave. Carga cada foto solo cuando le toca.
+(function fondosRotativos() {
+  const caja = document.getElementById('fondos');
+  if (!caja) return;
+  const FOTOS = [
+    { src: 'img/cancha-noche.jpg', pos: '60% 45%', cel: '62% 50%' },
+    { src: 'img/cancha-1.jpg', pos: '50% 60%', cel: '58% 60%' },
+    { src: 'img/cancha-2.jpg', pos: '50% 55%', cel: '55% 60%' },
+    { src: 'img/cancha-3.jpg', pos: '45% 60%', cel: '50% 62%' },
+  ];
+  const cel = matchMedia('(max-width: 560px)');
+  const capa = f => { const d = document.createElement('div'); d.className = 'fondo';
+    d.style.backgroundImage = `url("${f.src}")`; d.style.backgroundPosition = cel.matches ? f.cel : f.pos; return d; };
+  let i = 0, actual = capa(FOTOS[0]);
+  actual.classList.add('visible'); caja.appendChild(actual);
+  setInterval(() => {
+    if (document.hidden) return;
+    const n = (i + 1) % FOTOS.length, img = new Image();
+    img.onload = () => {
+      const sig = capa(FOTOS[n]); caja.appendChild(sig);
+      requestAnimationFrame(() => requestAnimationFrame(() => sig.classList.add('visible')));
+      const vieja = actual; actual = sig; i = n;
+      setTimeout(() => vieja.remove(), 2000);
+    };
+    img.src = FOTOS[n].src;
+  }, 9000);
+})();
 
 // ---------- Botón de sesión en la barra de arriba ----------
 // Sin sesión: "Iniciar sesión". Con sesión: "Cerrar sesión" (y "Mi panel" cuando estás en la parte pública).
