@@ -1158,24 +1158,28 @@ function vistaCapitan(pest = '') {
     + `<p class="muted" style="font-size:13px;text-align:center">Para pagos o correcciones, acude con la mesa de control. Esta vista es solo de consulta.</p>`;
 }
 
-// ----- Adeudos de toda la liga (solo consulta para mesa de control y capitanes) -----
+// ----- Adeudos de toda la liga: presidente y tesorería pueden quitarlos; secretario, vocales y capitanes solo consultan -----
 function admAdeudos(t) {
   const eqs = equiposDe(t.id);
   const CONC = { registro: 'Registro', inscripcion: 'Inscripción', arbitraje: 'Arbitraje', multa: 'Multa', fianza: 'Fianza', otro: 'Otro' };
   const cuota = Number(t.cuota_registro ?? 50);
   const $ = n => '$' + Number(n).toLocaleString('es-MX');
   const filtro = st.adeudoEq || '';
+  const cobra = db.rol === 'admin' || db.rol === 'finanzas';
+  const acciones = r => !cobra ? '' : `<td class="adeudo-acc">${r.pagoId
+      ? `<button class="btn chico" data-act="adeudo-pagado" data-id="${r.pagoId}">✓ Pagó</button>${db.rol === 'admin' ? ` <button class="btn sec chico" data-act="adeudo-quitar" data-id="${r.pagoId}">Quitar</button>` : ''}`
+      : `<button class="btn chico" data-act="adeudo-registro" data-id="${r.jugadorId}">✓ Pagó</button>`}</td>`;
   const renglones = [];
   for (const e of eqs) {
     if (filtro && e.id !== filtro) continue;
     D().pagos.filter(g => g.equipo_id === e.id && !g.jugador_id && !g.pagado)
-      .forEach(g => renglones.push({ e, quien: 'Equipo', concepto: CONC[g.concepto] || g.concepto, det: g.notas || '', monto: Number(g.monto), fecha: g.fecha, tipo: g.concepto }));
+      .forEach(g => renglones.push({ e, quien: 'Equipo', concepto: CONC[g.concepto] || g.concepto, det: g.notas || '', monto: Number(g.monto), fecha: g.fecha, tipo: g.concepto, pagoId: g.id }));
     for (const j of jugadoresDe(e.id).filter(x => x.activo !== false)) {
       const ep = estadoPagos(j);
       ep.pendientes.forEach(g => renglones.push({ e, quien: j.nombre, num: j.numero, concepto: CONC[g.concepto] || g.concepto,
-        det: g.concepto === 'multa' ? (g.notas || '') : (g.notas || ''), monto: Number(g.monto), fecha: g.fecha, tipo: g.concepto }));
+        det: g.notas || '', monto: Number(g.monto), fecha: g.fecha, tipo: g.concepto, pagoId: g.id }));
       if (!ep.registro && !ep.pendientes.some(g => g.concepto === 'registro'))
-        renglones.push({ e, quien: j.nombre, num: j.numero, concepto: 'Registro', det: 'sin pagar', monto: cuota, fecha: '', tipo: 'registro' });
+        renglones.push({ e, quien: j.nombre, num: j.numero, concepto: 'Registro', det: 'sin pagar', monto: cuota, fecha: '', tipo: 'registro', jugadorId: j.id });
     }
   }
   const total = renglones.reduce((a, r) => a + r.monto, 0);
@@ -1186,15 +1190,15 @@ function admAdeudos(t) {
       <select data-cambio="adeudo-eq" style="max-width:260px"><option value="">Todos los equipos</option>${eqs.map(e => `<option value="${e.id}" ${e.id === filtro ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>
     <div class="fila" style="gap:16px;margin-top:8px;font-size:14px">${Object.entries(porTipo).map(([k, v]) => `<span>${esc(k)}: <b>${$(v)}</b></span>`).join('') || '<span class="muted">Nadie debe nada.</span>'}</div>
     ${!filtro && porEq.length ? `<div class="fila muted" style="gap:16px;margin-top:6px;font-size:13px">${porEq.sort((a, b) => b.m - a.m).map(x => `<span>${esc(x.e.nombre)}: <b>${$(x.m)}</b></span>`).join('')}</div>` : ''}
-    <p class="muted" style="font-size:13px;margin:8px 0 0">Solo consulta. Los pagos los registra tesorería.</p></div>`;
+    <p class="muted" style="font-size:13px;margin:8px 0 0">${cobra ? '“✓ Pagó” marca el adeudo como pagado (queda en su historial). ' + (db.rol === 'admin' ? '“Quitar” borra el cargo por completo (para cargos puestos por error o perdonados).' : '') : 'Solo consulta. Los pagos los registra el presidente o tesorería.'}</p></div>`;
   if (!renglones.length) return resumen;
   const grupos = eqs.filter(e => renglones.some(r => r.e.id === e.id));
   return resumen + grupos.map(e => {
     const rs = renglones.filter(r => r.e.id === e.id).sort((a, b) => (a.quien === 'Equipo' ? -1 : 0) - (b.quien === 'Equipo' ? -1 : 0) || (a.num ?? 999) - (b.num ?? 999) || a.quien.localeCompare(b.quien, 'es'));
     return `<div class="card"><div class="fila entre"><h3 class="eq-titulo" style="font-size:20px">${esc(e.nombre)}</h3><b>${$(rs.reduce((a, r) => a + r.monto, 0))}</b></div>
-      <div class="tabla-wrap"><table><thead><tr><th class="izq">Quién</th><th class="izq">Concepto</th><th class="izq">Detalle</th><th>Monto</th><th>Desde</th></tr></thead><tbody>
+      <div class="tabla-wrap"><table><thead><tr><th class="izq">Quién</th><th class="izq">Concepto</th><th class="izq">Detalle</th><th>Monto</th><th>Desde</th>${cobra ? '<th></th>' : ''}</tr></thead><tbody>
       ${rs.map(r => `<tr><td class="izq">${r.num != null ? `<span class="muted">${r.num}</span> ` : ''}${r.quien === 'Equipo' ? '<b>Equipo</b>' : esc(r.quien)}</td><td class="izq">${esc(r.concepto)}</td>
-        <td class="izq muted">${esc(r.det)}</td><td><b style="color:#ffd166">${$(r.monto)}</b></td><td>${r.fecha ? fmtFecha(r.fecha) : '—'}</td></tr>`).join('')}</tbody></table></div></div>`;
+        <td class="izq muted">${esc(r.det)}</td><td><b style="color:#ffd166">${$(r.monto)}</b></td><td>${r.fecha ? fmtFecha(r.fecha) : '—'}</td>${acciones(r)}</tr>`).join('')}</tbody></table></div></div>`;
   }).join('');
 }
 
@@ -1320,6 +1324,18 @@ $app.addEventListener('click', ev => {
     docs: () => seguro(() => actualizar('jugadores', id, { docs_verificados: b.checked })),
     pagos: () => { st.pagosAbierto = st.pagosAbierto === id ? null : id; render(); },
     'pago-pagado': () => seguro(() => actualizar('pagos', id, { pagado: b.checked })),
+    'adeudo-pagado': () => seguro(async () => { await actualizar('pagos', id, { pagado: true }); toast('Adeudo marcado como pagado'); }),
+    'adeudo-registro': () => seguro(async () => {
+      const g = D().pagos.find(x => x.jugador_id === id && x.concepto === 'registro');
+      if (g) await actualizar('pagos', g.id, { pagado: true });
+      else {
+        const j = D().jugadores.find(x => x.id === id);
+        const t = D().torneos.find(x => x.id === D().equipos.find(e => e.id === j.equipo_id)?.torneo_id);
+        await insertar('pagos', { jugador_id: id, concepto: 'registro', monto: Number(t?.cuota_registro ?? 50), pagado: true, fecha: hoyISO() });
+      }
+      toast('Registro marcado como pagado');
+    }),
+    'adeudo-quitar': () => confirm('¿Quitar este adeudo por completo? Se borra el cargo y no queda en el historial.') && seguro(async () => { await borrar('pagos', id); toast('Adeudo quitado'); }),
     'borrar-pago': () => confirm('¿Borrar este cargo?') && seguro(() => borrar('pagos', id)),
     'borrar-susp': () => confirm('¿Quitar esta suspensión?') && seguro(() => borrar('suspensiones', id)),
     'ver-perfil': () => seguro(async () => {
