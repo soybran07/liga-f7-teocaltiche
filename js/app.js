@@ -195,6 +195,11 @@ function cifrasDe(rama) {
 }
 
 
+// Regreso de la liga después del descanso de fin de año (acordado con los equipos). Se muestra hasta ese día.
+const REGRESO_LIGA = '2027-01-04';
+const avisoRegreso = () => hoyISO() < REGRESO_LIGA
+  ? `<div class="card aviso-regreso"><span class="ar-ic">📢</span><div><b>La liga se retoma el lunes 4 de enero de 2027</b><span>Descanso de fin de año. Acuerdo con todos los equipos.</span></div></div>` : '';
+
 // Torneo vigente de cada liga para el feed de la portada.
 const torneoPortada = rama => { const ts = torneosDe(rama); return ts.find(t => t.activo !== false) || ts[0] || null; };
 
@@ -267,6 +272,7 @@ function vistaInicio() {
       <h1>Bienvenido a la <span class="hero-f7">Liga Fútbol&nbsp;7</span></h1>
       <p class="hero-sub">Las ligas juveniles municipales de fútbol rápido de Teocaltiche. Aquí encuentras el calendario, los resultados, la tabla de posiciones y el goleo de cada liga, siempre al día.</p>
     </section>
+    ${avisoRegreso()}
     <section class="ligas">${tarjetaLiga('varonil')}${tarjetaLiga('femenil')}</section>
     <section class="card feed">
       <h2 class="feed-tit"><span>⚽</span> Líderes de goleo</h2>
@@ -326,7 +332,7 @@ function vistaPublica() {
     <div class="muted">${[t.categoria, t.temporada, t.sede].filter(Boolean).map(esc).join(' · ')}</div></div>${selectorTorneo()}</div>`;
   const pestañas = tabs([['calendario', 'Calendario'], ['tabla', 'Tabla'], ['goleo', 'Goleo'], ['disciplina', 'Disciplina'], ['equipos', 'Equipos']], st.tabPub, 'tabPub');
   const cuerpo = { calendario: pubCalendario, tabla: pubTabla, goleo: pubGoleo, disciplina: pubDisciplina, equipos: pubEquipos }[st.tabPub](t);
-  return cab + pestañas + cuerpo;
+  return cab + avisoRegreso() + pestañas + cuerpo;
 }
 
 function filaPartido(p, eq) {
@@ -801,6 +807,32 @@ function siguienteLunes(desdeISO) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// ----- Reanudar la liga: recorre los partidos pendientes semanas completas para que empiecen en la fecha elegida -----
+function sumarDias(iso, n) { const [y, m, d] = iso.split('-').map(Number); const f = new Date(y, m - 1, d + n);
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`; }
+function diasEntre(a, b) { const [y1, m1, d1] = a.split('-').map(Number), [y2, m2, d2] = b.split('-').map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000); }
+function planReanudar(tid, fecha) {
+  if (!tid || !fecha) return null;
+  const pend = D().partidos.filter(p => p.torneo_id === tid && (p.estado === 'programado' || p.estado === 'borrador') && p.fecha);
+  if (!pend.length) return { mover: [], dias: 0 };
+  const primera = pend.map(p => p.fecha).sort()[0];
+  // Semanas completas: se respeta el día (lunes sigue en lunes, martes en martes).
+  const lunes = f => sumarDias(f, -((new Date(f + 'T12:00').getDay() + 6) % 7));
+  const dias = diasEntre(lunes(primera), lunes(fecha));
+  if (dias <= 0) return { mover: [], dias: 0, primera };
+  return { mover: pend, dias, primera, nuevaPrimera: sumarDias(primera, dias), jornadas: [...new Set(pend.map(p => p.jornada))].sort((a, b) => a - b) };
+}
+function cajaReanudar(t) {
+  if (!esPresidente()) return '';
+  const r = planReanudar(t.id, REGRESO_LIGA);
+  return `<div class="card"><h2 style="margin-top:0">Reanudar la liga</h2>
+    <p class="muted" style="margin-top:0">Recorre todos los partidos pendientes (programados y borradores) semanas completas, para que la primera jornada pendiente empiece en la fecha que elijas. Lunes sigue en lunes y martes en martes. Los partidos ya jugados no se tocan.</p>
+    ${r?.mover?.length ? `<p>Ahora la primera jornada pendiente es el <b>${fmtFecha(r.primera)}</b>. Con el regreso del <b>${fmtFecha(REGRESO_LIGA)}</b> se moverían <b>${r.mover.length} partidos</b> (${r.jornadas.length > 1 ? `jornadas ${r.jornadas[0]} a ${r.jornadas[r.jornadas.length - 1]}` : `jornada ${r.jornadas[0]}`}) ${r.dias / 7} semanas.</p>`
+      : `<p class="muted">${r?.primera ? `La primera jornada pendiente ya está el ${fmtFecha(r.primera)}, no hace falta moverla.` : 'No hay partidos pendientes con fecha.'}</p>`}
+    <form data-form="reanudar" class="fila"><label style="margin:0">Se retoma el</label><input type="date" name="fecha" value="${REGRESO_LIGA}" required><button class="btn" type="submit">Mover partidos pendientes</button></form></div>`;
+}
+
 function admGenerar(t) {
   const eqs = equiposDe(t.id);
   const ps = partidosDe(t.id);
@@ -830,7 +862,7 @@ function admGenerar(t) {
           <td><input type="time" value="${esc(p.hora || '')}" data-cambio="b-hora" data-id="${p.id}"></td>
           <td><button class="btn peligro chico" data-act="borrar-partido" data-id="${p.id}">x</button></td></tr>`).join('')}</tbody></table></div></div>`)}
     </div>` : '';
-  return botonFlyers() + panelFlyers(t) + `<div class="card"><h2 style="margin-top:0">Generar jornadas que faltan</h2>
+  return botonFlyers() + panelFlyers(t) + cajaReanudar(t) + `<div class="card"><h2 style="margin-top:0">Generar jornadas que faltan</h2>
     <p class="muted">${eqs.length} equipos · ${publicados.length} partidos publicados hasta la jornada ${Math.max(0, ...publicados.map(p => p.jornada))}.
       ${faltanIda ? `Faltan <b>${faltanIda}</b> cruces de la ida (equipos que todavía no se enfrentan).` : 'Ya se enfrentaron todos en la ida.'}
       Se arman jornadas con rivales que no se han enfrentado y, si marcas la vuelta, después se repite todo con la localía invertida. Todo queda en <b>borrador</b> hasta que lo publiques.</p>
@@ -1191,9 +1223,19 @@ function admAdeudos(t) {
     <div class="fila" style="gap:16px;margin-top:8px;font-size:14px">${Object.entries(porTipo).map(([k, v]) => `<span>${esc(k)}: <b>${$(v)}</b></span>`).join('') || '<span class="muted">Nadie debe nada.</span>'}</div>
     ${!filtro && porEq.length ? `<div class="fila muted" style="gap:16px;margin-top:6px;font-size:13px">${porEq.sort((a, b) => b.m - a.m).map(x => `<span>${esc(x.e.nombre)}: <b>${$(x.m)}</b></span>`).join('')}</div>` : ''}
     <p class="muted" style="font-size:13px;margin:8px 0 0">${cobra ? '“✓ Pagó” marca el adeudo como pagado (queda en su historial). ' + (db.rol === 'admin' ? '“Quitar” borra el cargo por completo (para cargos puestos por error o perdonados).' : '') : 'Solo consulta. Los pagos los registra el presidente o tesorería.'}</p></div>`;
-  if (!renglones.length) return resumen;
+  const quienes = eqs.filter(e => !filtro || e.id === filtro).map(e => `<optgroup label="${esc(e.nombre)}"><option value="e:${e.id}">${esc(e.nombre)} (equipo)</option>${
+    jugadoresDe(e.id).filter(x => x.activo !== false).map(j => `<option value="j:${j.id}">${j.numero != null ? j.numero + ' · ' : ''}${esc(j.nombre)}</option>`).join('')}</optgroup>`).join('');
+  const nuevo = !cobra ? '' : `<div class="card"><h3 style="margin-top:0">Registrar adeudo</h3>
+    <form data-form="adeudo-nuevo"><div class="form-grid">
+      <div class="campo"><label>¿Quién debe?</label><select name="quien" required>${quienes}</select></div>
+      <div class="campo"><label>Concepto</label><select name="concepto">${['multa', 'arbitraje', 'inscripcion', 'fianza', 'registro', 'otro'].map(k => `<option value="${k}">${CONC[k]}</option>`).join('')}</select></div>
+      <div class="campo"><label>Monto ($)</label><input name="monto" type="number" min="1" required></div>
+      <div class="campo"><label>Notas</label><input name="notas" placeholder="Ej. tarjeta amarilla J8"></div>
+      <div class="campo"><label>&nbsp;</label><button class="btn chico" type="submit">Registrar adeudo</button></div>
+    </div></form>${filtro ? '' : '<p class="muted" style="font-size:12px;margin:6px 0 0">Tip: elige un equipo arriba para ver solo a sus jugadores en la lista.</p>'}</div>`;
+  if (!renglones.length) return resumen + nuevo;
   const grupos = eqs.filter(e => renglones.some(r => r.e.id === e.id));
-  return resumen + grupos.map(e => {
+  return resumen + nuevo + grupos.map(e => {
     const rs = renglones.filter(r => r.e.id === e.id).sort((a, b) => (a.quien === 'Equipo' ? -1 : 0) - (b.quien === 'Equipo' ? -1 : 0) || (a.num ?? 999) - (b.num ?? 999) || a.quien.localeCompare(b.quien, 'es'));
     return `<div class="card"><div class="fila entre"><h3 class="eq-titulo" style="font-size:20px">${esc(e.nombre)}</h3><b>${$(rs.reduce((a, r) => a + r.monto, 0))}</b></div>
       <div class="tabla-wrap"><table><thead><tr><th class="izq">Quién</th><th class="izq">Concepto</th><th class="izq">Detalle</th><th>Monto</th><th>Desde</th>${cobra ? '<th></th>' : ''}</tr></thead><tbody>
@@ -1470,6 +1512,20 @@ $app.addEventListener('submit', ev => {
   const tipo = f.dataset.form;
   const d = datosForm(f);
   const formularios = {
+    'adeudo-nuevo': () => seguro(async () => {
+      const [tipoQ, qid] = String(d.quien || '').split(':');
+      if (!qid || !(Number(d.monto) > 0)) throw new Error('Elige quién debe y un monto');
+      const base = { concepto: d.concepto, monto: Number(d.monto), pagado: false, notas: d.notas || '', fecha: hoyISO() };
+      await insertar('pagos', tipoQ === 'e' ? { equipo_id: qid, ...base } : { jugador_id: qid, ...base });
+      toast('Adeudo registrado');
+    }),
+    'reanudar': () => seguro(async () => {
+      const r = planReanudar(st.torneoId, d.fecha);
+      if (!r || !r.mover.length) throw new Error('No hay partidos pendientes que mover');
+      if (!confirm(`Se moverán ${r.mover.length} partidos ${r.dias} días (${r.dias / 7} semanas). La primera jornada pendiente quedará el ${fmtFecha(r.nuevaPrimera)}. ¿Continuar?`)) return;
+      for (const p of r.mover) await actualizar('partidos', p.id, { fecha: sumarDias(p.fecha, r.dias) });
+      toast(`${r.mover.length} partidos movidos`);
+    }),
     login: () => seguro(async () => { await entrar(d.email, d.password); toast('Bienvenido'); }),
     'u-crear': () => seguro(async () => {
       if (d.rol === 'capitan' && !d.equipo_id) throw new Error('Elige el equipo del capitán.');
