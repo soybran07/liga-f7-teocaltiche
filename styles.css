@@ -643,3 +643,9 @@ html, body { overflow-x: clip; max-width: 100%; }
 .fc-logos { display: flex; justify-content: center; gap: 10px; }
 .fc-logos img { border-radius: 50%; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 .adeudo-acc { white-space: nowrap; text-align: right; }
+/* Aviso de regreso de la liga */
+.aviso-regreso { display: flex; align-items: center; gap: 12px; margin: 14px 0; border-color: rgba(255,209,102,.6); background: linear-gradient(90deg, rgba(255,209,102,.28), rgba(255,209,102,.06)), var(--panel); }
+.aviso-regreso .ar-ic { font-size: 28px; }
+.aviso-regreso div { display: flex; flex-direction: column; }
+.aviso-regreso b { font-size: 18px; }
+.aviso-regreso span { color: rgba(255,255,255,.8); font-size: 13px; }
