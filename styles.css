@@ -353,6 +353,14 @@ a { color: var(--verde); }
 .sync button { margin-left: 8px; border: 1px solid rgba(255,255,255,.6); background: rgba(255,255,255,.15); color: #fff; border-radius: 8px; padding: 2px 10px; cursor: pointer; font: inherit; }
 @media print { .sync { display: none !important; } }
 
+/* ---------- Aviso antes de cerrar la sesión por inactividad ---------- */
+.aviso-inactivo { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; width: min(420px, calc(100vw - 32px));
+  display: grid; gap: 8px; padding: 18px; text-align: center; color: #fff; border-radius: 16px; background: rgba(20,26,22,.94);
+  border: 1px solid rgba(255,209,102,.7); box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+.aviso-inactivo b { font-size: 18px; }
+.aviso-inactivo strong { color: #ffd166; font-variant-numeric: tabular-nums; }
+@media print { .aviso-inactivo { display: none !important; } }
+
 /* Botón "Cerrar sesión" en la barra de arriba */
 .topnav a[hidden] { display: none; }
 .topnav .nav-salir { color: #fff; font: inherit; font-weight: 600; font-size: 14px; padding: 7px 14px; border-radius: 999px; cursor: pointer;

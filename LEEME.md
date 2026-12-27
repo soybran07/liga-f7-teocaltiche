@@ -85,6 +85,12 @@ En el modo demo ve a **Administrar > Respaldo > Descargar respaldo**. Ya con Sup
 - No cierres sesión mientras haya cambios pendientes; la página no te deja para no perderlos.
 - Opcional: en el celular, menú del navegador > "Agregar a pantalla de inicio" para abrirla como app.
 
+## Cierre de sesión automático
+- La sesión de cualquier usuario se cierra sola a los **30 minutos sin uso**, también si se cerró la pestaña y se vuelve a abrir después. Dos minutos antes sale un aviso con "Seguir conectado".
+- Solo se cierra en ese aparato; los demás no se ven afectados. El tiempo se cambia en `LIMITE_INACTIVIDAD` (js/db.js).
+- Sin señal no se cierra, porque no habría cómo volver a entrar: al volver el internet primero se envían los cambios guardados y luego pide la contraseña.
+- Una captura de resultado a medias se conserva y regresa cuando el mismo usuario vuelve a entrar.
+
 ## Panel de control (usuarios de la mesa de control)
 1. Corre `supabase/migracion-004-mesa-control.sql` en SQL Editor.
 2. Instala la función: Supabase > Edge Functions > Deploy a new function > Via Editor. Nombre: `usuarios`. Pega el contenido de `supabase/functions/usuarios/index.ts` y dale Deploy (deja activado "Verify JWT").
