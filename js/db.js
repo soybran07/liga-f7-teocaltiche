@@ -7,7 +7,8 @@ const NUEVAS_008 = new Set(['equipo_links', 'bajas']); // si falta la migración
 const LS_KEY = 'f7teo-datos-v1';
 
 export const db = { modo: 'demo', data: {}, user: null, esAdmin: false, rol: null, client: null, faltaMigracion: false, faltaRoles: false,
-  offline: false, pendientes: [], sincronizando: false, fallidos: [], alCambiarSync: null };
+  offline: false, pendientes: [], sincronizando: false, fallidos: [], alCambiarSync: null,
+  sinSesion: false, cerrando: false, cerradaPorInactividad: false };
 
 // ---------- Modo sin internet ----------
 // Copia local de los datos (para abrir sin señal) y cola de cambios pendientes de enviar.
@@ -59,6 +60,16 @@ export async function sincronizar() {
   let enviados = 0;
   try {
     if (!db.client) await crearCliente();
+    if (db.pendientes.length) {
+      // Sin sesión la nube rechazaría los cambios y se perderían: se quedan guardados hasta que alguien entre.
+      const { data: { session }, error } = await db.client.auth.getSession();
+      if (!session) {
+        if (error && esErrorDeRed(error)) { db.offline = true; return; }
+        if (!db.sinSesion) { db.sinSesion = true; db.offline = false; olvidarUsuario(); await cargarTodo(); }
+        return;
+      }
+      db.sinSesion = false;
+    }
     while (db.pendientes.length) {
       const op = db.pendientes[0];
       try { await ejecutar(op); enviados++; }
@@ -315,18 +326,66 @@ export async function entrar(email, password) {
   const { error } = await db.client.auth.signInWithPassword({ email, password });
   if (error) throw new Error('Correo o contraseña incorrectos.');
   const { data: { session } } = await db.client.auth.getSession();
+  if (session?.user) marcarActividad(session.user.id);
+  db.sinSesion = false; db.cerradaPorInactividad = false;
   db.user = session?.user || null;
   db.esAdmin = await revisarAdmin();
   await cargarTodo();
+  if (db.esAdmin && db.pendientes.length) await sincronizar(); // lo que se quedó guardado sin sesión
   if (!db.esAdmin) throw new Error('Tu usuario existe, pero no está dado de alta como administrador (tabla admins).');
 }
 
 export async function salir() {
   if (db.pendientes.length) throw new Error(`Hay ${db.pendientes.length} cambios sin enviar. Espera a tener internet para que se manden antes de cerrar sesión.`);
   await db.client.auth.signOut();
-  db.user = null; db.esAdmin = false; db.rol = null;
-  try { localStorage.removeItem(CACHE_KEY); } catch { /* nada */ }
+  olvidarUsuario();
   await cargarTodo();
+}
+
+// Borra de este teléfono la sesión, la copia con datos privados y la marca de actividad. La cola NO se toca.
+function olvidarUsuario() {
+  db.user = null; db.esAdmin = false; db.rol = null; db.equipoId = null;
+  for (const t of SOLO_ADMIN) db.data[t] = [];
+  actMemoria = null;
+  try {
+    localStorage.removeItem(CACHE_KEY); localStorage.removeItem(ACT_KEY);
+    localStorage.removeItem(`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`); // por si signOut falló
+  } catch { /* nada */ }
+}
+
+// ---------- Cierre de sesión por inactividad (ver inactividad.js) ----------
+const ACT_KEY = 'f7teo-actividad-v1';
+const LIMITE_INACTIVIDAD = 30 * 60 * 1000;
+let actMemoria = null; // respaldo si el teléfono no deja guardar
+const leerActividad = () => actMemoria || leerJSON(ACT_KEY);
+
+export function marcarActividad(uid = db.user?.id) {
+  const v = { t: Date.now(), u: uid };
+  try { localStorage.setItem(ACT_KEY, JSON.stringify(v)); actMemoria = null; } catch { actMemoria = v; }
+}
+// Milisegundos que le quedan a la sesión. Sin marca de actividad (sesión vieja o cerrada en otra pestaña) = vencida.
+export function sesionRestante() {
+  const a = leerActividad();
+  if (!a?.t) return 0;
+  return Math.min(LIMITE_INACTIVIDAD, a.t + LIMITE_INACTIVIDAD - Date.now());
+}
+export const sesionDeOtro = () => { const a = leerActividad(); return !!(a?.u && db.user && a.u !== db.user.id); };
+
+// Cierra solo la sesión de este aparato. Devuelve false si todavía no se puede: sin señal (no habría cómo
+// volver a entrar) o con cambios en cola (primero se envían; se vuelve a intentar enseguida).
+export async function cerrarPorInactividad() {
+  if (db.modo !== 'supabase' || !db.user || db.cerrando || db.sincronizando || db.offline || !navigator.onLine) return false;
+  if (!db.pendientes.length) db.pendientes = leerJSON(COLA_KEY) || []; // capturas hechas en otra pestaña
+  if (db.pendientes.length) { await sincronizar(); if (db.pendientes.length || db.offline || !db.user) return false; }
+  db.cerrando = true;
+  try {
+    const { error } = await db.client.auth.signOut({ scope: 'local' });
+    if (error && esErrorDeRed(error)) { db.offline = true; avisarSync(); return false; }
+    olvidarUsuario();
+    db.cerradaPorInactividad = true;
+    try { await cargarTodo(); } catch (e) { if (esErrorDeRed(e)) db.offline = true; }
+    return true;
+  } finally { db.cerrando = false; }
 }
 
 // ---------- Usuarios de la mesa de control (función "usuarios" en Supabase) ----------

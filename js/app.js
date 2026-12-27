@@ -1,4 +1,5 @@
-import { db, nuevoToken, iniciar, insertar, actualizar, actualizarVarios, borrar, entrar, salir, exportarJSON, importarJSON, reiniciarDemo, guardarPrivado, tokenDe, sincronizar, usuarios } from './db.js';
+import { db, nuevoToken, iniciar, insertar, actualizar, actualizarVarios, borrar, entrar, salir, exportarJSON, importarJSON, reiniciarDemo, guardarPrivado, tokenDe, sincronizar, usuarios, sesionRestante } from './db.js';
+import { vigilarInactividad, revisarInactividad } from './inactividad.js';
 import { vistaPerfil, vistaCredenciales, estadoPagos, suspensionActiva, folioTxt, es17 } from './credenciales.js';
 import { vistaCedula, puedeJugar } from './cedula.js';
 import { vistaReglamento, qrReglamento } from './reglamento.js';
@@ -448,6 +449,7 @@ const esPresidente = () => db.rol === 'admin';
 function vistaAdmin() {
   if (db.modo === 'supabase' && !db.esAdmin) {
     return `<div class="card" style="max-width:380px;margin:20px auto"><h1>Entrar como administrador</h1>
+      ${db.cerradaPorInactividad ? '<p class="aviso-rojo">Tu sesión se cerró por seguridad después de 30 minutos sin uso. Vuelve a entrar para continuar.</p>' : ''}
       <form data-form="login"><div class="campo"><label>Correo</label><input name="email" type="email" required autocomplete="username"></div>
       <div class="campo"><label>Contraseña</label><input name="password" type="password" required autocomplete="current-password"></div>
       <button class="btn" type="submit">Entrar</button></form></div>`;
@@ -1526,7 +1528,7 @@ $app.addEventListener('submit', ev => {
       for (const p of r.mover) await actualizar('partidos', p.id, { fecha: sumarDias(p.fecha, r.dias) });
       toast(`${r.mover.length} partidos movidos`);
     }),
-    login: () => seguro(async () => { await entrar(d.email, d.password); toast('Bienvenido'); }),
+    login: () => seguro(async () => { await entrar(d.email, d.password); toast(recuperarCaptura() ? 'Bienvenido. Recuperamos la captura que dejaste a medias' : 'Bienvenido'); }),
     'u-crear': () => seguro(async () => {
       if (d.rol === 'capitan' && !d.equipo_id) throw new Error('Elige el equipo del capitán.');
       const r = await usuarios('crear', { nombre: d.nombre, cargo: d.cargo, rol: d.rol, email: d.email, password: d.password, equipo_id: d.equipo_id });
@@ -1696,14 +1698,16 @@ function pintarSync() {
   let txt = '', clase = '';
   if (db.modo !== 'supabase') txt = '';
   else if (db.sincronizando && n) { txt = `Enviando ${n} cambio${n === 1 ? '' : 's'}…`; clase = 'enviando'; }
+  else if (db.sinSesion && n) { txt = `${n} cambio${n === 1 ? '' : 's'} sin enviar guardado${n === 1 ? '' : 's'} en este teléfono. Inicia sesión para mandarlo${n === 1 ? '' : 's'}.`; clase = 'sin-red'; }
   else if (db.offline || n) {
     clase = 'sin-red';
     txt = n ? `Sin internet · ${n} cambio${n === 1 ? '' : 's'} guardado${n === 1 ? '' : 's'} en este teléfono. Se envían solos al volver la señal.`
       : `Sin internet · viendo los datos guardados en este teléfono.`;
+    if (db.user && sesionRestante() <= 0) txt += ' Al volver la señal te pedirá tu contraseña otra vez.';
   } else if (db.fallidos.length) { txt = `${db.fallidos.length} cambio(s) no se pudieron guardar en la nube: ${db.fallidos.slice(-1)[0].error}`; clase = 'error'; }
   el.hidden = !txt;
   el.className = 'sync ' + clase;
-  el.innerHTML = txt ? `${esc(txt)}${navigator.onLine && n && !db.sincronizando ? ' <button data-sync>Enviar ahora</button>' : ''}${clase === 'error' ? ' <button data-sync-ok>Entendido</button>' : ''}` : '';
+  el.innerHTML = txt ? `${esc(txt)}${navigator.onLine && n && !db.sincronizando && !db.sinSesion ? ' <button data-sync>Enviar ahora</button>' : ''}${clase === 'error' ? ' <button data-sync-ok>Entendido</button>' : ''}` : '';
 }
 let estabaSincronizando = false;
 db.alCambiarSync = () => {
@@ -1724,10 +1728,39 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('Sin modo offline:', e));
 }
 
+// ---------- Cierre de sesión por inactividad ----------
+// Si había una captura a medias se guarda en el teléfono y regresa cuando el mismo usuario vuelve a entrar.
+const BORRADOR = 'f7teo-captura-v1';
+function alCerrarSesion(uid) {
+  if (st.cap) { try { localStorage.setItem(BORRADOR, JSON.stringify({ u: uid, cap: st.cap, torneoId: st.torneoId })); } catch { /* sin espacio */ } }
+  Object.assign(st, { cap: null, usuarios: null, passDe: null, linkDe: null, pagosAbierto: null, pagosEquipo: null, jugadorEditando: null, vistaPrevia: null, flyers: null });
+  render(); pintarSync();
+  toast('Tu sesión se cerró por inactividad');
+}
+function recuperarCaptura() {
+  let g = null;
+  try { g = JSON.parse(localStorage.getItem(BORRADOR)); } catch { /* nada */ }
+  if (!g || g.u !== db.user?.id) return false;
+  try { localStorage.removeItem(BORRADOR); } catch { /* nada */ }
+  // Solo si nadie más movió ese partido mientras tanto.
+  const n = {};
+  D().eventos.filter(e => e.partido_id === g.cap.id).forEach(e => { const k = e.jugador_id + e.tipo; n[k] = (n[k] || 0) + 1; });
+  const antes = {};
+  for (const [j, v] of Object.entries(g.cap.base)) for (const tp of TIPOS) if (v[tp]) antes[j + tp] = v[tp];
+  const igual = Object.keys({ ...n, ...antes }).every(k => n[k] === antes[k]);
+  if (!igual || !D().partidos.some(p => p.id === g.cap.id)) return false;
+  st.torneoId = g.torneoId; st.tabAdmin = 'resultados'; st.cap = g.cap;
+  return true;
+}
+
 // ---------- arranque ----------
 document.getElementById('nombre-liga').textContent = NOMBRE_LIGA;
 enlazarRegistro();
-iniciar().then(() => { render(); pintarSync(); }).catch(e => {
+iniciar().then(async () => {
+  vigilarInactividad({ alCerrar: alCerrarSesion, alVencer: pintarSync });
+  await revisarInactividad(); // si pasó el tiempo con la página cerrada, se cierra antes de mostrar nada
+  render(); pintarSync();
+}).catch(e => {
   console.error(e);
   $app.innerHTML = `<div class="card"><h1>No se pudo conectar</h1><p>${esc(e.message)}</p><p class="muted">Revisa js/config.js y que hayas corrido supabase/schema.sql.</p></div>`;
 });
